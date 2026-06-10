@@ -1,0 +1,44 @@
+<div class="recurring">
+  <h1>New recurring payment</h1>
+
+  <% if @schedule.errors.any? %>
+    <div class="recurring__error" role="alert">
+      <ul>
+        <% @schedule.errors.full_messages.each do |message| %>
+          <li><%= message %></li>
+        <% end %>
+      </ul>
+    </div>
+  <% end %>
+
+  <%= form_with url: recurring_payments_path, method: :post, class: "recurring__form" do |form| %>
+    <div class="recurring__field">
+      <%= form.label :recipient_id, "To" %>
+      <%= form.select :recipient_id,
+            options_from_collection_for_select(@recipients, :id, :name, params[:recipient_id].presence&.to_i),
+            { include_blank: "Choose a recipient…" },
+            required: true %>
+    </div>
+
+    <div class="recurring__field">
+      <%= form.label :amount, "Amount (SOL)" %>
+      <%= form.text_field :amount, value: params[:amount], inputmode: "decimal", placeholder: "0.0", required: true %>
+    </div>
+
+    <div class="recurring__field">
+      <%= form.label :interval_seconds, "Repeats" %>
+      <%= form.select :interval_seconds,
+            options_for_select(@interval_options, params[:interval_seconds].presence&.to_i),
+            {},
+            required: true %>
+    </div>
+
+    <%= form.submit "Set up recurring payment", class: "recurring__submit",
+          data: { turbo_submits_with: "Setting up…" } %>
+  <% end %>
+
+  <p>
+    <%= link_to "Recurring payments", recurring_payments_path %> ·
+    <%= link_to "Back to home", root_path %>
+  </p>
+</div>

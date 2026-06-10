@@ -2,6 +2,15 @@
   <h1>Hello, <%= Current.user.name.presence || Current.user.email_address %></h1>
 
   <% if Current.user.wallet_ready? %>
+    <% @paused_recurring.each do |schedule| %>
+      <div class="recurring__banner recurring__banner--paused" role="alert">
+        <strong>Recurring payment paused:</strong>
+        “<%= schedule.recipient.name %> · <%= schedule.amount %> SOL <%= schedule.humanized_interval %>”
+        stopped after repeated failures.
+        <%= link_to "Review and resume", recurring_payments_path %>
+      </div>
+    <% end %>
+
     <section class="balance">
       <h2>Balance</h2>
       <% if @sol_balance %>
@@ -12,6 +21,7 @@
       <p>
         <%= link_to "Add money", new_deposit_path, class: "balance__add-money" %> ·
         <%= link_to "Send money", new_transfer_path, class: "balance__send-money" %> ·
+        <%= link_to "Recurring", recurring_payments_path, class: "balance__recurring" %> ·
         <%= link_to "Activity", activity_path, class: "balance__activity" %>
       </p>
     </section>

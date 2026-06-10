@@ -4,6 +4,12 @@ Rails.application.routes.draw do
   resources :passwords, param: :token
   resource :deposit, only: %i[new create]
   resources :transfers, only: %i[new create]
+  resources :recurring_payments, only: %i[index new create] do
+    member do
+      patch :cancel
+      patch :resume
+    end
+  end
   get "activity" => "activity#index", as: :activity
 
   root "home#show"

@@ -13,7 +13,8 @@ class ActivityController < ApplicationController
   def index
     rows = Sdp.client.list_transfers(wallet: Current.user.sdp_wallet_id)
     users = users_by_wallet_key
-    @entries = rows.map { |row| entry_for(row, users) }
+    recurring = recurring_executions_by_signature
+    @entries = rows.map { |row| entry_for(row, users, recurring) }
   rescue Sdp::Error
     @entries = nil # feed unavailable — render the honest empty state
   end
@@ -26,9 +27,9 @@ class ActivityController < ApplicationController
     redirect_to root_path, alert: "Your wallet is still being set up — try again in a moment."
   end
 
-  def entry_for(row, users)
+  def entry_for(row, users, recurring)
     Entry.new(
-      label: label_for(row, users),
+      label: label_for(row, users, recurring),
       direction: row[:direction],
       status: row[:status],
       amount: row[:amount],
@@ -37,14 +38,28 @@ class ActivityController < ApplicationController
     )
   end
 
-  def label_for(row, users)
+  def label_for(row, users, recurring)
     if row[:direction] == "inbound"
       sender = users[row[:source]]
       sender ? "Received from #{sender.name}" : "Deposit"
+    elsif (execution = row[:signature].presence && recurring[row[:signature]])
+      # This outbound row was fired by a schedule, not a manual send.
+      "Recurring · #{execution.recurring_payment.recipient.name}"
     else
       recipient = users[row[:destination]]
       recipient ? "Sent to #{recipient.name}" : "Sent to #{helpers.truncate_middle(row[:destination]) || 'unknown'}"
     end
+  end
+
+  # The current user's recurring executions, keyed by on-chain signature —
+  # one query, simple hash lookup while labeling rows.
+  def recurring_executions_by_signature
+    RecurringExecution
+      .joins(:recurring_payment)
+      .where(recurring_payments: { user_id: Current.user.id })
+      .where.not(signature: [ nil, "" ])
+      .includes(recurring_payment: :recipient)
+      .index_by(&:signature)
   end
 
   # SDP rows may carry either side as a wallet id or a public address —

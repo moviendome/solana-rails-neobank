@@ -10,7 +10,36 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_06_10_130000) do
+ActiveRecord::Schema[8.1].define(version: 2026_06_10_140001) do
+  create_table "recurring_executions", force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.string "error_message"
+    t.datetime "executed_at"
+    t.integer "period_index", null: false
+    t.integer "recurring_payment_id", null: false
+    t.string "signature"
+    t.string "status", default: "pending", null: false
+    t.datetime "updated_at", null: false
+    t.index ["recurring_payment_id", "period_index"], name: "index_recurring_executions_on_payment_and_period", unique: true
+    t.index ["recurring_payment_id"], name: "index_recurring_executions_on_recurring_payment_id"
+    t.index ["signature"], name: "index_recurring_executions_on_signature"
+  end
+
+  create_table "recurring_payments", force: :cascade do |t|
+    t.string "amount", null: false
+    t.integer "consecutive_failures", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.integer "interval_seconds", null: false
+    t.datetime "next_run_at"
+    t.integer "recipient_id", null: false
+    t.string "status", default: "active", null: false
+    t.datetime "updated_at", null: false
+    t.integer "user_id", null: false
+    t.index ["recipient_id"], name: "index_recurring_payments_on_recipient_id"
+    t.index ["status", "next_run_at"], name: "index_recurring_payments_on_status_and_next_run_at"
+    t.index ["user_id"], name: "index_recurring_payments_on_user_id"
+  end
+
   create_table "sessions", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.string "ip_address"
@@ -32,5 +61,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_06_10_130000) do
     t.index ["email_address"], name: "index_users_on_email_address", unique: true
   end
 
+  add_foreign_key "recurring_executions", "recurring_payments"
+  add_foreign_key "recurring_payments", "users"
+  add_foreign_key "recurring_payments", "users", column: "recipient_id"
   add_foreign_key "sessions", "users"
 end

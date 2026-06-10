@@ -112,6 +112,54 @@ class ActivityControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to root_path
   end
 
+  # -- scenario 10 (U6): recurring executions are labeled in the feed ------------
+
+  test "an outbound row whose signature matches a recurring execution is labeled Recurring" do
+    schedule = RecurringPayment.create!(
+      user: @user, recipient: @friend, amount: "0.25", interval_seconds: 3600
+    )
+    schedule.executions.create!(
+      period_index: 1, status: "confirmed", signature: "5sigRecurFeed555", executed_at: Time.current
+    )
+
+    stub_transfer_list([
+      # Fired by the schedule → Recurring label.
+      row(direction: "outbound", status: "confirmed", signature: "5sigRecurFeed555",
+          source: WALLET_ID, destination: FRIEND_ADDRESS, amount: "0.25"),
+      # Ordinary manual send → unchanged label.
+      row(direction: "outbound", status: "confirmed", signature: "5sigManual666",
+          source: WALLET_ID, destination: FRIEND_ADDRESS, amount: "0.1")
+    ])
+
+    get activity_path
+
+    assert_response :success
+    assert_match "Recurring · Frida Friend", response.body
+    assert_match "Sent to Frida Friend", response.body
+    assert_match "https://explorer.solana.com/tx/5sigRecurFeed555?cluster=devnet", response.body
+  end
+
+  test "another user's recurring execution signature does not relabel my row" do
+    other = create_wallet_user("Otto Other", "otto@example.com", "wal_otto", "OttoAddr77777777777777777777777")
+    schedule = RecurringPayment.create!(
+      user: other, recipient: @friend, amount: "0.25", interval_seconds: 3600
+    )
+    schedule.executions.create!(
+      period_index: 1, status: "confirmed", signature: "5sigNotMine777", executed_at: Time.current
+    )
+
+    stub_transfer_list([
+      row(direction: "outbound", status: "confirmed", signature: "5sigNotMine777",
+          source: WALLET_ID, destination: FRIEND_ADDRESS, amount: "0.25")
+    ])
+
+    get activity_path
+
+    assert_response :success
+    assert_no_match(/Recurring ·/, response.body)
+    assert_match "Sent to Frida Friend", response.body
+  end
+
   private
 
   def create_wallet_user(name, email, wallet_id, address)

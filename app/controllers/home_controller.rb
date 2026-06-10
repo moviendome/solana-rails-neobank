@@ -3,6 +3,7 @@ class HomeController < ApplicationController
     return unless Current.user.wallet_ready?
 
     @sol_balance = fetch_sol_balance
+    @paused_recurring = Current.user.recurring_payments.paused.includes(:recipient)
   end
 
   private
