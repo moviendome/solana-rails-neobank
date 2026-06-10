@@ -180,6 +180,59 @@ class TransfersControllerTest < ActionDispatch::IntegrationTest
     assert_requested :post, "#{SDP_URL}/v1/payments/transfers", times: 1
   end
 
+  test "timeout reconcile ignores a matching row created before the attempt started" do
+    stub_balance("5")
+    stub_transfer_timeout
+    # Same destination/amount/status, but it predates this attempt — an
+    # earlier send must never be claimed as this one.
+    stub_transfer_list([
+      outbound_row(status: "confirmed", signature: "5sigOldSend888", created_at: 5.minutes.ago.iso8601)
+    ])
+
+    post transfers_path, params: { recipient_id: @recipient.id, amount: "1" }
+
+    assert_response :success
+    assert_match "We can't confirm yet", response.body
+    assert_match "safe to try again", response.body
+    assert_no_match(/5sigOldSend888/, response.body)
+  end
+
+  test "timeout reconcile ignores a row with a blank or unparseable created_at" do
+    stub_balance("5")
+    stub_transfer_timeout
+    stub_transfer_list([
+      outbound_row(status: "confirmed", signature: "5sigNoStamp", created_at: nil),
+      outbound_row(status: "confirmed", signature: "5sigBadStamp", created_at: "not-a-timestamp")
+    ])
+
+    post transfers_path, params: { recipient_id: @recipient.id, amount: "1" }
+
+    assert_response :success
+    assert_match "safe to try again", response.body
+  end
+
+  test "timeout reconcile ignores a row whose signature belongs to one of my recurring executions" do
+    schedule = RecurringPayment.create!(
+      user: @user, recipient: @recipient, amount: "1", interval_seconds: 3600
+    )
+    schedule.executions.create!(
+      period_index: 0, status: "confirmed", signature: "5sigRecurring999", executed_at: Time.current
+    )
+
+    stub_balance("5")
+    stub_transfer_timeout
+    stub_transfer_list([
+      outbound_row(status: "confirmed", signature: "5sigRecurring999")
+    ])
+
+    post transfers_path, params: { recipient_id: @recipient.id, amount: "1" }
+
+    assert_response :success
+    assert_match "We can't confirm yet", response.body
+    assert_match "safe to try again", response.body
+    assert_no_match(/5sigRecurring999/, response.body)
+  end
+
   test "timeout reconcile ignores rows for a different destination or amount" do
     stub_balance("5")
     stub_transfer_timeout
@@ -297,11 +350,12 @@ class TransfersControllerTest < ActionDispatch::IntegrationTest
       )
   end
 
-  def outbound_row(status:, signature:, amount: "1", destination: RECIPIENT_ADDRESS)
+  def outbound_row(status:, signature:, amount: "1", destination: RECIPIENT_ADDRESS,
+                   created_at: Time.current.iso8601)
     {
       id: "tr_listed", direction: "outbound", status: status, signature: signature,
       token: "SOL", amount: amount, source: WALLET_ID, destination: destination,
-      createdAt: Time.current.iso8601
+      createdAt: created_at
     }
   end
 end

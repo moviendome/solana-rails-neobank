@@ -70,12 +70,19 @@ class RecurringTickJob < ApplicationJob
       amount: schedule.amount
     )
     record_success(schedule, execution, transfer)
-  rescue Sdp::TransactionFailed, Sdp::Timeout, Sdp::Unavailable => e
+  rescue Sdp::Error => e
+    # EVERY SDP error (429, 400, auth, …) must mark the execution failed and
+    # advance next_run_at — anything that escapes here leaves the period
+    # claimed-but-pending forever and wedges the schedule.
     record_failure(schedule, execution, e.message)
   end
 
+  # Both outcome writers reload the schedule first: a cancel/pause that
+  # landed while the transfer was in flight must not be overwritten with
+  # stale in-memory state.
   def record_success(schedule, execution, transfer)
     execution.update!(status: "confirmed", signature: transfer.signature, executed_at: Time.current)
+    schedule.reload
     schedule.update!(
       consecutive_failures: 0,
       next_run_at: schedule.boundary_after(execution.period_index)
@@ -85,10 +92,12 @@ class RecurringTickJob < ApplicationJob
   def record_failure(schedule, execution, message)
     execution.update!(status: "failed", error_message: message, executed_at: Time.current)
 
+    schedule.reload
     failures = schedule.consecutive_failures + 1
+    pause = failures >= RecurringPayment::MAX_CONSECUTIVE_FAILURES && schedule.status == "active"
     schedule.update!(
       consecutive_failures: failures,
-      status: failures >= RecurringPayment::MAX_CONSECUTIVE_FAILURES ? "paused" : schedule.status,
+      status: pause ? "paused" : schedule.status, # never overwrite cancelled/paused
       next_run_at: schedule.boundary_after(execution.period_index) # period is spent — no retry within it
     )
   end

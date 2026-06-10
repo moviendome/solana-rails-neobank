@@ -12,7 +12,7 @@ class ActivityController < ApplicationController
 
   def index
     rows = Sdp.client.list_transfers(wallet: Current.user.sdp_wallet_id)
-    users = users_by_wallet_key
+    users = users_by_wallet_key(rows)
     recurring = recurring_executions_by_signature
     @entries = rows.map { |row| entry_for(row, users, recurring) }
   rescue Sdp::Error
@@ -20,12 +20,6 @@ class ActivityController < ApplicationController
   end
 
   private
-
-  def require_ready_wallet
-    return if Current.user.wallet_ready?
-
-    redirect_to root_path, alert: "Your wallet is still being set up — try again in a moment."
-  end
 
   def entry_for(row, users, recurring)
     Entry.new(
@@ -63,11 +57,17 @@ class ActivityController < ApplicationController
   end
 
   # SDP rows may carry either side as a wallet id or a public address —
-  # index app users under both keys.
-  def users_by_wallet_key
-    User.where.not(sdp_wallet_id: [ nil, "" ]).each_with_object({}) do |user, index|
+  # index app users under both keys, loading only the users the fetched
+  # rows actually reference (never the whole table).
+  def users_by_wallet_key(rows)
+    keys = rows.flat_map { |row| [ row[:source], row[:destination] ] }.compact_blank.uniq
+    return {} if keys.empty?
+
+    User.wallet_ready
+        .where(sdp_wallet_id: keys).or(User.wallet_ready.where(wallet_address: keys))
+        .each_with_object({}) do |user, index|
       index[user.sdp_wallet_id] = user
-      index[user.wallet_address] = user if user.wallet_address.present?
+      index[user.wallet_address] = user
     end
   end
 end

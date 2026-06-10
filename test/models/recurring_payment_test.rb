@@ -43,6 +43,21 @@ class RecurringPaymentTest < ActiveSupport::TestCase
     assert_not schedule.valid?
   end
 
+  test "a demo-interval schedule stays updatable after the demo flag is turned off" do
+    Rails.configuration.x.demo_fast_intervals = true
+    schedule = build_schedule(interval_seconds: 10)
+    schedule.save!
+
+    # Restart without DEMO_FAST_INTERVALS: persisted schedules must still be
+    # cancellable and tickable (the interval floor only applies on create).
+    Rails.configuration.x.demo_fast_intervals = nil
+
+    assert schedule.update(next_run_at: schedule.boundary_after(schedule.period_index)),
+           schedule.errors.full_messages.join(", ")
+    assert schedule.update(status: "cancelled"), schedule.errors.full_messages.join(", ")
+    assert_equal "cancelled", schedule.reload.status
+  end
+
   test "an hourly interval is always fine" do
     assert build_schedule(interval_seconds: 3600).valid?
 

@@ -8,8 +8,8 @@
   <section class="card">
     <p class="transfer__balance">
       <% if @balance %>
-        Available: <strong><%= @balance %></strong> SOL
-        <span class="transfer__fee-note">(a <%= Sdp::Sol::FEE_BUFFER.to_s("F") %> SOL network fee is held back)</span>
+        Available: <strong><%= Sdp::Sol.format(@balance) %></strong> SOL
+        <span class="transfer__fee-note">(a <%= Sdp::Sol.format(Sdp::Sol.fee_buffer) %> SOL network fee is held back)</span>
       <% else %>
         Balance unavailable — you can still try, we'll check before sending.
       <% end %>

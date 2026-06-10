@@ -7,10 +7,6 @@ module Sdp
   def self.client
     @client ||= Client.new
   end
-
-  def self.reset_client!
-    @client = nil
-  end
 end
 
 # Force the typed error classes to load with the namespace: Zeitwerk maps

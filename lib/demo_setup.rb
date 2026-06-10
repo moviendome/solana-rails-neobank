@@ -84,6 +84,10 @@ class DemoSetup
   # Synchronous provisioning: the demo can't wait on a queue worker that may
   # not be running yet. ProvisionWalletJob is idempotent (skips when the
   # wallet exists), so calling it here never double-provisions.
+  #
+  # The job swallows transient SDP failures by scheduling a retry (which
+  # nothing here would run), so verify the wallet actually landed — a demo
+  # "succeeding" with wallet-less users is worse than failing loudly.
   def ensure_wallet(user)
     if user.wallet_ready?
       say "  wallet already provisioned (#{user.sdp_wallet_id})."
@@ -91,7 +95,14 @@ class DemoSetup
     end
 
     ProvisionWalletJob.perform_now(user)
-    say "  wallet provisioned (#{user.reload.sdp_wallet_id})."
+
+    if user.reload.sdp_wallet_id.blank?
+      say "  ERROR: wallet provisioning for #{user.email_address} did not complete —"
+      say "  is the SDP stack running and reachable? Aborting demo setup."
+      raise "Demo setup aborted: #{user.email_address} has no SDP wallet"
+    end
+
+    say "  wallet provisioned (#{user.sdp_wallet_id})."
   end
 
   # -- treasury ---------------------------------------------------------------

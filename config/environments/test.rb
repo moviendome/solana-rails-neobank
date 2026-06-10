@@ -50,7 +50,4 @@ Rails.application.configure do
 
   # Raise error when a before_action's only/except options reference missing actions.
   config.action_controller.raise_on_missing_callback_actions = true
-
-  # Deposit balance polling sleeps between reads in dev/prod; never in tests.
-  config.x.deposit_poll_interval = 0
 end

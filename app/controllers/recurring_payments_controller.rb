@@ -65,18 +65,9 @@ class RecurringPaymentsController < ApplicationController
     @schedule = Current.user.recurring_payments.find(params[:id])
   end
 
-  def require_ready_wallet
-    return if Current.user.wallet_ready?
-
-    redirect_to root_path, alert: "Your wallet is still being set up — try again in a moment."
-  end
-
   # Everyone you can pay: other users whose custody wallet is provisioned.
   def recipients
-    User.where.not(id: Current.user.id)
-        .where.not(sdp_wallet_id: [ nil, "" ])
-        .where.not(wallet_address: [ nil, "" ])
-        .order(:name)
+    User.wallet_ready.where.not(id: Current.user.id).order(:name)
   end
 
   # [label, seconds] pairs for the interval picker. Seconds-scale options

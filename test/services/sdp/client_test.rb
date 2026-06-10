@@ -70,6 +70,68 @@ module Sdp
       assert_requested(stub)
     end
 
+    test "list_wallets gets /v1/wallets and maps walletId to Wallet#id" do
+      stub = stub_request(:get, "#{BASE_URL}/v1/wallets")
+        .with(headers: { "Authorization" => "Bearer test-key" })
+        .to_return(
+          status: 200,
+          headers: json_headers,
+          body: {
+            data: {
+              wallets: [
+                { id: "row-1", walletId: "wal_123", publicKey: "PubKeyA", label: "user-1", status: "active" },
+                { id: "row-2", walletId: "wal_456", publicKey: "PubKeyB", label: "treasury", status: "active" }
+              ]
+            },
+            meta: { total: 2 }
+          }.to_json
+        )
+
+      wallets = @client.list_wallets
+
+      assert_requested(stub)
+      assert_equal 2, wallets.size
+      assert_equal "wal_123", wallets.first.id
+      assert_equal "PubKeyA", wallets.first.public_key
+      assert_equal "user-1", wallets.first.label
+      assert_equal "wal_456", wallets.last.id
+    end
+
+    test "list_wallets handles a bare array envelope and an empty list" do
+      stub_request(:get, "#{BASE_URL}/v1/wallets")
+        .to_return(
+          status: 200,
+          headers: json_headers,
+          body: { data: [ { walletId: "wal_789", publicKey: "PubKeyC", label: "x", status: "active" } ],
+                  meta: {} }.to_json
+        )
+
+      wallets = @client.list_wallets
+      assert_equal [ "wal_789" ], wallets.map(&:id)
+
+      WebMock.reset!
+      stub_request(:get, "#{BASE_URL}/v1/wallets")
+        .to_return(status: 200, headers: json_headers, body: { data: { wallets: [] }, meta: {} }.to_json)
+
+      assert_equal [], @client.list_wallets
+    end
+
+    test "list_wallets maps errors like every other endpoint" do
+      stub_request(:get, "#{BASE_URL}/v1/wallets")
+        .to_return(status: 401, headers: json_headers, body: error_body("UNAUTHORIZED", "Invalid API key"))
+
+      error = assert_raises(Sdp::Unauthorized) { @client.list_wallets }
+      assert_equal "Invalid API key", error.message
+      assert_equal 401, error.http_status
+    end
+
+    test "list_wallets is a GET — it retries once on timeout then raises Sdp::Timeout" do
+      stub = stub_request(:get, "#{BASE_URL}/v1/wallets").to_timeout
+
+      assert_raises(Sdp::Timeout) { @client.list_wallets }
+      assert_requested(stub, times: 2)
+    end
+
     test "balances returns the balances array with snake_case symbol keys" do
       stub_request(:get, "#{BASE_URL}/v1/payments/wallets/wal_123/balances")
         .with(headers: { "Authorization" => "Bearer test-key" })

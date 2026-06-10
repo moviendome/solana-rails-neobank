@@ -182,6 +182,25 @@ class RecurringTickJobTest < ActiveJob::TestCase
     assert_not_requested :post, "#{SDP_URL}/v1/payments/transfers"
   end
 
+  test "a 429 RATE_LIMITED marks the execution failed and advances next_run_at — the period never wedges" do
+    schedule = due_schedule(amount: "1", interval: 3600, age: 90.minutes)
+    stub_balance("5")
+    stub_request(:post, "#{SDP_URL}/v1/payments/transfers").to_return(
+      status: 429,
+      headers: { "Content-Type" => "application/json" },
+      body: { error: { code: "RATE_LIMITED", message: "Too many requests" }, meta: {} }.to_json
+    )
+
+    RecurringTickJob.perform_now(schedule)
+
+    execution = schedule.executions.first
+    assert_equal "failed", execution.status
+    assert_match(/too many requests/i, execution.error_message)
+    schedule.reload
+    assert_equal 1, schedule.consecutive_failures
+    assert_in_delta schedule.created_at + 2.hours, schedule.next_run_at, 1.second
+  end
+
   test "Unavailable marks the execution failed and counts toward the pause threshold" do
     schedule = due_schedule(amount: "1", interval: 3600, age: 90.minutes)
     schedule.update_column(:consecutive_failures, 2)
@@ -194,6 +213,30 @@ class RecurringTickJobTest < ActiveJob::TestCase
     schedule.reload
     assert_equal 3, schedule.consecutive_failures
     assert_equal "paused", schedule.status
+  end
+
+  # -- scenario 8: cancel landing mid-transfer ---------------------------------------
+
+  test "a schedule cancelled after the claim stays cancelled when the transfer fails" do
+    schedule = due_schedule(amount: "1", interval: 3600, age: 90.minutes)
+    schedule.update_column(:consecutive_failures, 2) # next failure would normally pause
+    stub_balance("5")
+    stub_request(:post, "#{SDP_URL}/v1/payments/transfers").to_return do |_request|
+      # The user cancels while the transfer call is in flight.
+      RecurringPayment.where(id: schedule.id).update_all(status: "cancelled")
+      {
+        status: 400,
+        headers: { "Content-Type" => "application/json" },
+        body: { error: { code: "TRANSACTION_FAILED", message: "insufficient lamports" }, meta: {} }.to_json
+      }
+    end
+
+    RecurringTickJob.perform_now(schedule)
+
+    assert_equal "failed", schedule.executions.first.status
+    schedule.reload
+    assert_equal "cancelled", schedule.status # never resurrected as paused
+    assert_equal 3, schedule.consecutive_failures
   end
 
   # -- not yet due -------------------------------------------------------------------

@@ -18,33 +18,39 @@ require "bigdecimal"
 # A faucet 429 starts a 60s cooldown (session) and the deposit button renders
 # disabled with countdown copy until it elapses.
 class DepositsController < ApplicationController
+  before_action :require_ready_wallet
+
   DEPOSIT_SOL = 1
   DEPOSIT_LAMPORTS = 1_000_000_000 # 1 SOL
   FAUCET_COOLDOWN_SECONDS = 60
 
   # Polling stays under ~5s total: first read is immediate, then up to four
-  # more reads with a short sleep in between.
+  # more reads with a short sleep in between. Tests set poll_interval to 0
+  # so polling scenarios never sleep.
   POLL_ATTEMPTS = 5
-  POLL_INTERVAL_SECONDS = 0.9
+  cattr_accessor :poll_interval, default: 0.9
 
   def new
     @cooldown_remaining = faucet_cooldown_remaining
   end
 
   def create
-    unless Current.user.wallet_ready?
-      redirect_to root_path, alert: "Your wallet is still being set up — try again in a moment."
-      return
-    end
-
     pre_deposit_sol = read_sol_balance
 
-    if fund_via_faucet || fund_via_treasury
+    outcome = fund_via_faucet
+    outcome = fund_via_treasury if outcome == :failed
+
+    case outcome
+    when :sent
       if balance_increased?(pre_deposit_sol)
         redirect_to root_path, notice: "Money added — #{DEPOSIT_SOL} SOL is in your account."
       else
         redirect_to root_path, notice: "Deposit sent — your balance may take a moment to update."
       end
+    when :unknown
+      # A funding request timed out: the money may still arrive. Never claim
+      # failure, never double-fund — soft outcome without the polling claim.
+      redirect_to root_path, notice: "Deposit sent — your balance may take a moment to update."
     else
       redirect_to new_deposit_path,
         alert: "We couldn't add money right now — the devnet faucet is busy. Please try again in a minute."
@@ -55,21 +61,30 @@ class DepositsController < ApplicationController
 
   # --- funding paths -------------------------------------------------------
 
+  # :sent — the airdrop definitely went out.
+  # :unknown — the request timed out; the airdrop may land late. Do NOT fall
+  #            through to the treasury (that would risk double-funding).
+  # :failed — the airdrop definitely did not happen; the fallback may run.
   def fund_via_faucet
     signature = Sdp::Faucet.new.request_airdrop(Current.user.wallet_address, DEPOSIT_LAMPORTS)
     Rails.logger.info("[deposit] faucet airdrop for user #{Current.user.id} (sig #{signature})")
-    true
+    :sent
   rescue Sdp::Faucet::RateLimited => e
     session[:last_faucet_429_at] = Time.current.iso8601
     Rails.logger.info("[deposit] faucet rate limited for user #{Current.user.id}: #{e.message}")
-    false
+    :failed
+  rescue Sdp::Faucet::TimedOut => e
+    Rails.logger.info("[deposit] faucet timed out for user #{Current.user.id} — airdrop may land late: #{e.message}")
+    :unknown
   rescue Sdp::Faucet::Unavailable => e
     Rails.logger.info("[deposit] faucet unavailable for user #{Current.user.id}: #{e.message}")
-    false
+    :failed
   end
 
+  # Same outcome semantics as fund_via_faucet: a Timeout means the treasury
+  # transfer may have gone through — soft outcome, never failure copy.
   def fund_via_treasury
-    return false if treasury_wallet_id.blank?
+    return :failed if treasury_wallet_id.blank?
 
     transfer = Sdp.client.create_transfer(
       source: treasury_wallet_id,
@@ -77,10 +92,13 @@ class DepositsController < ApplicationController
       amount: DEPOSIT_SOL.to_s
     )
     Rails.logger.info("[deposit] treasury fallback for user #{Current.user.id} (sig #{transfer.signature})")
-    true
+    :sent
+  rescue Sdp::Timeout => e
+    Rails.logger.warn("[deposit] treasury fallback timed out for user #{Current.user.id} — funds may have moved: #{e.message}")
+    :unknown
   rescue Sdp::Error => e
     Rails.logger.warn("[deposit] treasury fallback failed for user #{Current.user.id}: #{e.class} #{e.message}")
-    false
+    :failed
   end
 
   def treasury_wallet_id
@@ -105,10 +123,6 @@ class DepositsController < ApplicationController
   # SOL balance as BigDecimal, or nil when unknown (see Sdp::Sol).
   def read_sol_balance
     Sdp::Sol.read_balance(Current.user.sdp_wallet_id)
-  end
-
-  def poll_interval
-    Rails.application.config.x.deposit_poll_interval || POLL_INTERVAL_SECONDS
   end
 
   # --- faucet cooldown -----------------------------------------------------

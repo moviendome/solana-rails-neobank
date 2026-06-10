@@ -5,6 +5,10 @@ class User < ApplicationRecord
 
   normalizes :email_address, with: ->(e) { e.strip.downcase }
 
+  # Users whose custody wallet is fully provisioned (id + address) — the only
+  # ones who can appear as recipients or be labeled in the activity feed.
+  scope :wallet_ready, -> { where.not(sdp_wallet_id: [ nil, "" ]).where.not(wallet_address: [ nil, "" ]) }
+
   validates :name, presence: true
   validates :email_address, presence: true, uniqueness: true
 

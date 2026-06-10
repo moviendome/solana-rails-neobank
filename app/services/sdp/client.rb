@@ -45,13 +45,17 @@ module Sdp
     # Wallet#id is SDP's walletId (the identifier the payments API expects).
     def create_wallet(label: nil)
       data = post("/v1/wallets", { label: label }.compact)
-      wallet = data[:wallet] || data
-      Wallet.new(
-        id: wallet[:wallet_id] || wallet[:id],
-        public_key: wallet[:public_key],
-        label: wallet[:label],
-        status: wallet[:status]
-      )
+      wallet_struct(data[:wallet] || data)
+    end
+
+    # GET /v1/wallets → [Wallet, ...]
+    # Same envelope conventions as the rest of the API: data is either the
+    # array itself or { wallets: [...] }. Each entry maps walletId → Wallet#id
+    # exactly like create_wallet.
+    def list_wallets
+      data = get("/v1/wallets")
+      wallets = data.is_a?(Array) ? data : (data[:wallets] || [])
+      wallets.map { |wallet| wallet_struct(wallet) }
     end
 
     # GET /v1/payments/wallets/:id/balances → [{token:, ui_amount:, ...}, ...]
@@ -192,6 +196,15 @@ module Sdp
       when 500..599 then Sdp::Unavailable
       else Sdp::Error
       end
+    end
+
+    def wallet_struct(hash)
+      Wallet.new(
+        id: hash[:wallet_id] || hash[:id],
+        public_key: hash[:public_key],
+        label: hash[:label],
+        status: hash[:status]
+      )
     end
 
     def transfer_struct(hash)

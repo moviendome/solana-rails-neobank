@@ -26,7 +26,10 @@ class RecurringPayment < ApplicationRecord
   enum :status, { active: "active", paused: "paused", cancelled: "cancelled" }, default: "active"
 
   validates :interval_seconds, presence: true, numericality: { only_integer: true }
-  validate :interval_meets_minimum
+  # on: :create — the minimum depends on the DEMO_FAST_INTERVALS flag, and a
+  # schedule created under the flag must remain updatable (cancel, resume,
+  # advance next_run_at) after a restart without it.
+  validate :interval_meets_minimum, on: :create
   validate :amount_is_a_positive_decimal
   validate :recipient_is_payable, on: :create
 
@@ -61,8 +64,14 @@ class RecurringPayment < ApplicationRecord
     created_at + ((period + 1) * interval_seconds).seconds
   end
 
+  # Uses the loaded association when available so an index page with
+  # includes(:executions) never fires a per-row query.
   def last_execution
-    executions.order(:period_index).last
+    if executions.loaded?
+      executions.max_by(&:period_index)
+    else
+      executions.order(:period_index).last
+    end
   end
 
   # "every 30 seconds", "every hour", "every 2 days"

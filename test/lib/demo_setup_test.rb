@@ -74,6 +74,19 @@ class DemoSetupTest < ActiveSupport::TestCase
     assert_match "airdrop landed", @out.string
   end
 
+  test "aborts loudly when wallet provisioning leaves a user wallet-less" do
+    # SDP down: the job schedules a retry (which nothing here runs) and the
+    # user stays wallet-less — the setup must fail, not pretend to succeed.
+    stub_request(:get, "#{SDP_URL}/v1/wallets").to_raise(Errno::ECONNREFUSED)
+    stub_request(:post, "#{SDP_URL}/v1/wallets").to_raise(Errno::ECONNREFUSED)
+
+    error = assert_raises(RuntimeError) { build_setup.call }
+
+    assert_match(/no SDP wallet/, error.message)
+    assert_match(/ERROR: wallet provisioning/, @out.string)
+    assert_match(/Aborting demo setup/, @out.string)
+  end
+
   test "a faucet that never pays out warns but still completes the setup" do
     stub_wallet_creation
     stub_treasury_balance("0")
@@ -97,7 +110,14 @@ class DemoSetupTest < ActiveSupport::TestCase
   end
 
   # Each created wallet gets a distinct id: wal_demo_1, wal_demo_2, …
+  # ProvisionWalletJob first checks SDP for an existing labeled wallet, so
+  # the list endpoint is stubbed empty alongside the create.
   def stub_wallet_creation
+    stub_request(:get, "#{SDP_URL}/v1/wallets").to_return(
+      status: 200,
+      headers: { "Content-Type" => "application/json" },
+      body: { data: { wallets: [] }, meta: {} }.to_json
+    )
     counter = 0
     stub_request(:post, "#{SDP_URL}/v1/wallets").to_return do |_request|
       counter += 1

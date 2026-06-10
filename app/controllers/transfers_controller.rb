@@ -21,9 +21,10 @@ require "bigdecimal"
 class TransfersController < ApplicationController
   before_action :require_ready_wallet
 
-  # How far back a listed transfer can be and still count as "ours" when
-  # reconciling after a timeout.
-  RECONCILE_WINDOW = 10.minutes
+  # When reconciling after a timeout, a listed transfer only counts as "ours"
+  # if it was created at/after our attempt started — minus this allowance for
+  # clock skew between the app and SDP.
+  RECONCILE_CLOCK_SKEW = 30.seconds
 
   def new
     load_form
@@ -31,8 +32,8 @@ class TransfersController < ApplicationController
     @recipient_id = params[:recipient_id]
 
     if params[:max].present? && @balance.present?
-      max = BigDecimal(@balance.to_s) - Sdp::Sol.fee_buffer
-      @amount = max.positive? ? max.to_s("F") : "0"
+      max = @balance - Sdp::Sol.fee_buffer
+      @amount = max.positive? ? Sdp::Sol.format(max) : "0"
     end
   end
 
@@ -52,7 +53,8 @@ class TransfersController < ApplicationController
     end
 
     # --- in-flight lock: a concurrent send makes zero further SDP calls ----
-    unless TransferLock.acquire(Current.user)
+    lock_token = TransferLock.acquire(Current.user)
+    unless lock_token
       return redirect_to new_transfer_path,
         alert: "A transfer is already in progress — give it a few seconds to finish."
     end
@@ -61,18 +63,13 @@ class TransfersController < ApplicationController
       send_money(@recipient, amount)
     ensure
       # Released only after the outcome is known — including the timeout
-      # reconcile, which runs inside send_money.
-      TransferLock.release(Current.user)
+      # reconcile, which runs inside send_money. The token guarantees we
+      # never clear a lock someone else re-acquired after ours went stale.
+      TransferLock.release(Current.user, lock_token)
     end
   end
 
   private
-
-  def require_ready_wallet
-    return if Current.user.wallet_ready?
-
-    redirect_to root_path, alert: "Your wallet is still being set up — try again in a moment."
-  end
 
   def send_money(recipient, amount)
     @balance = read_sol_balance
@@ -80,14 +77,15 @@ class TransfersController < ApplicationController
     # Pre-flight: never hand SDP a transfer that can't pay its own fee.
     if @balance.nil?
       return render_form_again(error: "We couldn't read your balance — try again in a moment.")
-    elsif amount + Sdp::Sol.fee_buffer > BigDecimal(@balance.to_s)
+    elsif amount + Sdp::Sol.fee_buffer > @balance
       return render_form_again(
-        error: "Not enough SOL — you have #{@balance} SOL and need #{(amount + Sdp::Sol.fee_buffer).to_s('F')} " \
-               "including the network fee. Try “Send max”."
+        error: "Not enough SOL — you have #{Sdp::Sol.format(@balance)} SOL and need " \
+               "#{Sdp::Sol.format(amount + Sdp::Sol.fee_buffer)} including the network fee. Try “Send max”."
       )
     end
 
-    @amount = amount.to_s("F")
+    @amount = Sdp::Sol.format(amount)
+    attempt_started_at = Time.current
     transfer = Sdp.client.create_transfer(
       source: Current.user.sdp_wallet_id,
       destination: recipient.wallet_address,
@@ -96,7 +94,7 @@ class TransfersController < ApplicationController
     @signature = transfer.signature
     render :confirmed
   rescue Sdp::Timeout
-    reconcile_after_timeout(recipient, amount)
+    reconcile_after_timeout(recipient, amount, attempt_started_at)
   rescue Sdp::TransactionFailed => e
     render_form_again(error: "The transfer failed on-chain — no money moved. (#{e.message}) You can try again.")
   rescue Sdp::Unavailable
@@ -105,36 +103,38 @@ class TransfersController < ApplicationController
 
   # The create call timed out: the outcome is UNKNOWN and we must not retry
   # blindly (no idempotency key upstream). Look for our transfer in the list.
-  def reconcile_after_timeout(recipient, amount)
-    match = find_recent_matching_transfer(recipient, amount)
+  def reconcile_after_timeout(recipient, amount, attempt_started_at)
+    match = find_recent_matching_transfer(recipient, amount, attempt_started_at)
 
+    @amount = Sdp::Sol.format(amount)
     case match&.dig(:status)
     when "confirmed", "finalized"
       @signature = match[:signature]
-      @amount = amount.to_s("F")
       render :confirmed
     when "processing"
-      @amount = amount.to_s("F")
       render :pending
     else
-      @amount = amount.to_s("F")
       render :unknown
     end
   end
 
-  def find_recent_matching_transfer(recipient, amount)
+  def find_recent_matching_transfer(recipient, amount, attempt_started_at)
     rows = Sdp.client.list_transfers(wallet: Current.user.sdp_wallet_id)
-    rows.find { |row| matches_our_send?(row, recipient, amount) }
+    recurring_signatures = own_recurring_signatures
+    rows.find { |row| matches_our_send?(row, recipient, amount, attempt_started_at, recurring_signatures) }
   rescue Sdp::Error
     nil # reconcile read failed too — treat as "nothing found", user decides
   end
 
-  def matches_our_send?(row, recipient, amount)
+  def matches_our_send?(row, recipient, amount, attempt_started_at, recurring_signatures)
     return false unless %w[processing confirmed finalized].include?(row[:status])
     return false unless [ recipient.wallet_address, recipient.sdp_wallet_id ].include?(row[:destination])
     return false unless same_amount?(row[:amount], amount)
+    # A row fired by one of our recurring schedules can look identical —
+    # never claim it as this manual send.
+    return false if row[:signature].present? && recurring_signatures.include?(row[:signature])
 
-    recent?(row[:created_at])
+    created_during_attempt?(row[:created_at], attempt_started_at)
   end
 
   def same_amount?(listed, amount)
@@ -143,12 +143,25 @@ class TransfersController < ApplicationController
     false
   end
 
-  def recent?(created_at)
-    return true if created_at.blank? # no timestamp — don't exclude on it
+  # Only rows created at/after our attempt (minus clock-skew allowance) can
+  # be ours. Rows without a parseable timestamp are dropped — an old row
+  # must never masquerade as this send.
+  def created_during_attempt?(created_at, attempt_started_at)
+    return false if created_at.blank?
 
-    Time.zone.parse(created_at.to_s) >= RECONCILE_WINDOW.ago
+    timestamp = Time.zone.parse(created_at.to_s)
+    timestamp.present? && timestamp >= attempt_started_at - RECONCILE_CLOCK_SKEW
   rescue ArgumentError
-    true
+    false
+  end
+
+  # Signatures of the current user's recurring executions — one query.
+  def own_recurring_signatures
+    RecurringExecution
+      .joins(:recurring_payment)
+      .where(recurring_payments: { user_id: Current.user.id })
+      .where.not(signature: nil)
+      .pluck(:signature)
   end
 
   # --- form plumbing --------------------------------------------------------
@@ -170,10 +183,7 @@ class TransfersController < ApplicationController
 
   # Everyone you can pay: other users whose custody wallet is provisioned.
   def recipients
-    User.where.not(id: Current.user.id)
-        .where.not(sdp_wallet_id: [ nil, "" ])
-        .where.not(wallet_address: [ nil, "" ])
-        .order(:name)
+    User.wallet_ready.where.not(id: Current.user.id).order(:name)
   end
 
   def parse_amount(raw)
@@ -184,9 +194,10 @@ class TransfersController < ApplicationController
     nil
   end
 
-  # Display string for the SOL balance, or nil when unknown (Sdp::Sol
-  # returns nil on unreachable SDP / missing SOL row; never read as 0).
+  # SOL balance as a BigDecimal, or nil when unknown (Sdp::Sol returns nil
+  # on unreachable SDP / missing SOL row; never read as 0). Kept numeric for
+  # math — views format it with Sdp::Sol.format.
   def read_sol_balance
-    Sdp::Sol.format(Sdp::Sol.read_balance(Current.user.sdp_wallet_id))
+    Sdp::Sol.read_balance(Current.user.sdp_wallet_id)
   end
 end

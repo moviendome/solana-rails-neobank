@@ -12,6 +12,7 @@ class ProvisionWalletJobTest < ActiveJob::TestCase
 
   test "sets sdp_wallet_id and wallet_address from the SDP response" do
     user = users(:one)
+    stub_wallet_list # no pre-existing wallet under this label
 
     stub = stub_request(:post, "#{BASE_URL}/v1/wallets")
       .with(
@@ -51,13 +52,51 @@ class ProvisionWalletJobTest < ActiveJob::TestCase
     ProvisionWalletJob.perform_now(user)
 
     assert_not_requested :post, "#{BASE_URL}/v1/wallets"
+    assert_not_requested :get, "#{BASE_URL}/v1/wallets"
     user.reload
     assert_equal "wal_existing", user.sdp_wallet_id
     assert_equal "ExistingAddr111", user.wallet_address
   end
 
+  test "adopts an SDP wallet already labeled for the user instead of creating a duplicate" do
+    user = users(:one)
+    stub_wallet_list(wallet_row("wal_orphan", "OrphanAddr999", "user-#{user.id}"))
+    # No POST stub: creating would be a duplicate-wallet bug and fails loudly.
+
+    ProvisionWalletJob.perform_now(user)
+
+    assert_not_requested :post, "#{BASE_URL}/v1/wallets"
+    user.reload
+    assert_equal "wal_orphan", user.sdp_wallet_id
+    assert_equal "OrphanAddr999", user.wallet_address
+  end
+
+  test "a create timeout retries and the retry adopts the wallet the lost create made" do
+    user = users(:one)
+    # Attempt 1 sees no wallet; attempt 2 sees the one the timed-out create
+    # actually produced upstream.
+    stub_request(:get, "#{BASE_URL}/v1/wallets").to_return(
+      wallet_list_response,
+      wallet_list_response(wallet_row("wal_late", "LateAddr111", "user-#{user.id}"))
+    )
+    create_stub = stub_request(:post, "#{BASE_URL}/v1/wallets").to_timeout
+
+    assert_enqueued_with(job: ProvisionWalletJob) do
+      ProvisionWalletJob.perform_now(user) # attempt 1: create times out → retry
+    end
+    assert_nil user.reload.sdp_wallet_id
+
+    ProvisionWalletJob.perform_now(user) # the retry
+
+    assert_requested create_stub, times: 1 # never created twice
+    user.reload
+    assert_equal "wal_late", user.sdp_wallet_id
+    assert_equal "LateAddr111", user.wallet_address
+  end
+
   test "schedules a retry and leaves the user wallet-less when SDP is down" do
     user = users(:one)
+    stub_wallet_list
     stub_request(:post, "#{BASE_URL}/v1/wallets").to_raise(Errno::ECONNREFUSED)
 
     assert_enqueued_with(job: ProvisionWalletJob) do
@@ -71,6 +110,7 @@ class ProvisionWalletJobTest < ActiveJob::TestCase
 
   test "raises Sdp::Unavailable once retry attempts are exhausted" do
     user = users(:one)
+    stub_wallet_list
     stub_request(:post, "#{BASE_URL}/v1/wallets").to_raise(Errno::ECONNREFUSED)
 
     job = ProvisionWalletJob.new(user)
@@ -80,5 +120,23 @@ class ProvisionWalletJobTest < ActiveJob::TestCase
 
     assert_raises(Sdp::Unavailable) { job.perform_now }
     assert_nil user.reload.sdp_wallet_id
+  end
+
+  private
+
+  def wallet_row(wallet_id, public_key, label)
+    { id: "row-#{wallet_id}", walletId: wallet_id, publicKey: public_key, label: label, status: "active" }
+  end
+
+  def wallet_list_response(*rows)
+    {
+      status: 200,
+      headers: { "Content-Type" => "application/json" },
+      body: { data: { wallets: rows }, meta: { total: rows.size } }.to_json
+    }
+  end
+
+  def stub_wallet_list(*rows)
+    stub_request(:get, "#{BASE_URL}/v1/wallets").to_return(wallet_list_response(*rows))
   end
 end

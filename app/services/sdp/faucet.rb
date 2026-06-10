@@ -27,9 +27,15 @@ module Sdp
     # should cool down before asking again.
     class RateLimited < Error; end
 
-    # Timeout, connection failure, non-2xx status, or an unusable/erroneous
-    # RPC response. The faucet may work again shortly; use the fallback now.
+    # Connection failure, non-2xx status, or an unusable/erroneous RPC
+    # response — the airdrop definitely did not happen. The faucet may work
+    # again shortly; use the fallback now.
     class Unavailable < Error; end
+
+    # The request was sent but no response arrived in time. The airdrop MAY
+    # still land — the outcome is unknown, so callers must NOT treat this as
+    # failure and must not double-fund through a fallback.
+    class TimedOut < Error; end
 
     attr_reader :rpc_url
 
@@ -42,7 +48,8 @@ module Sdp
     end
 
     # Requests `lamports` for `address`. Returns the airdrop transaction
-    # signature on success; raises RateLimited or Unavailable otherwise.
+    # signature on success; raises RateLimited, TimedOut, or Unavailable
+    # otherwise.
     def request_airdrop(address, lamports)
       uri = URI.parse(@rpc_url)
       request = Net::HTTP::Post.new(uri)
@@ -60,7 +67,7 @@ module Sdp
 
       handle(response)
     rescue Net::OpenTimeout, Net::ReadTimeout => e
-      raise Unavailable, "Faucet timed out: #{e.message}"
+      raise TimedOut, "Faucet timed out: #{e.message}"
     rescue Errno::ECONNREFUSED, Errno::ECONNRESET, Errno::EHOSTUNREACH, SocketError, EOFError => e
       raise Unavailable, "Faucet unreachable: #{e.message}"
     end

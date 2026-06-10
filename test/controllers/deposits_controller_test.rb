@@ -11,13 +11,27 @@ class DepositsControllerTest < ActionDispatch::IntegrationTest
   setup do
     @original_treasury = ENV["TREASURY_WALLET_ID"]
     ENV.delete("TREASURY_WALLET_ID")
+    @original_poll_interval = DepositsController.poll_interval
+    DepositsController.poll_interval = 0 # never sleep between balance polls in tests
     @user = create_user
     sign_in_as @user
   end
 
   teardown do
     @original_treasury ? ENV["TREASURY_WALLET_ID"] = @original_treasury : ENV.delete("TREASURY_WALLET_ID")
+    DepositsController.poll_interval = @original_poll_interval
     WebMock.reset!
+  end
+
+  # -- regression: poll_interval must be sleepable ----------------------------
+
+  # config.x auto-vivifies unset keys to a truthy OrderedOptions, so the old
+  # `config.x.deposit_poll_interval || DEFAULT` returned a non-Numeric in
+  # dev/prod and sleep() raised TypeError. The interval now lives on the
+  # controller itself and must always be a Numeric.
+  test "poll_interval is a Numeric by default" do
+    assert_kind_of Numeric, @original_poll_interval
+    assert_operator @original_poll_interval, :>, 0
   end
 
   # -- scenario 1: faucet success -------------------------------------------
@@ -54,6 +68,38 @@ class DepositsControllerTest < ActionDispatch::IntegrationTest
     # The 429 cooldown sticks even though the treasury path succeeded.
     get new_deposit_path
     assert_match "Faucet cooling down", response.body
+  end
+
+  # -- faucet timeout: outcome unknown — never fall through to treasury -------
+
+  test "faucet timeout skips the treasury and shows the soft-success copy" do
+    ENV["TREASURY_WALLET_ID"] = TREASURY
+    stub_request(:post, FAUCET_URL).to_timeout
+    stub_balances_sequence("1") # pre-deposit read only
+
+    post deposit_path
+
+    assert_redirected_to root_path
+    assert_equal "Deposit sent — your balance may take a moment to update.", flash[:notice]
+    assert_nil flash[:alert]
+    # The airdrop may land late — funding twice would double-deposit.
+    assert_not_requested :post, "#{SDP_URL}/v1/payments/transfers"
+  end
+
+  # -- treasury timeout: outcome unknown — soft success, not failure ----------
+
+  test "treasury timeout after a faucet 429 shows the soft-success copy, not the failure alert" do
+    ENV["TREASURY_WALLET_ID"] = TREASURY
+    stub_faucet_429
+    stub_request(:post, "#{SDP_URL}/v1/payments/transfers").to_timeout
+    stub_balances_sequence("1")
+
+    post deposit_path
+
+    assert_redirected_to root_path
+    assert_equal "Deposit sent — your balance may take a moment to update.", flash[:notice]
+    assert_nil flash[:alert]
+    assert_requested :post, "#{SDP_URL}/v1/payments/transfers", times: 1
   end
 
   # -- scenario 3: faucet fails, no treasury configured ----------------------
@@ -148,6 +194,15 @@ class DepositsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to root_path
     assert_match(/wallet is still being set up/i, flash[:alert])
     assert_not_requested :post, FAUCET_URL
+  end
+
+  test "deposit page without a ready wallet redirects home too" do
+    @user.update!(sdp_wallet_id: nil, wallet_address: nil)
+
+    get new_deposit_path
+
+    assert_redirected_to root_path
+    assert_match(/wallet is still being set up/i, flash[:alert])
   end
 
   private
