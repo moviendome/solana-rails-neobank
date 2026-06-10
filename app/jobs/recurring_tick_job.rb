@@ -29,10 +29,6 @@ class RecurringTickJob < ApplicationJob
 
   discard_on ActiveJob::DeserializationError # schedule deleted — nothing to do
 
-  # Held back from the spendable balance so the transfer can pay its own
-  # network fee (~5000 lamports), mirroring TransfersController.
-  FEE_BUFFER = BigDecimal("0.000005")
-
   def perform(schedule)
     schedule = RecurringPayment.find_by(id: schedule.id) # fresh status (cancel race)
     return unless schedule&.active?
@@ -56,14 +52,15 @@ class RecurringTickJob < ApplicationJob
 
   def execute(schedule, execution)
     amount = BigDecimal(schedule.amount)
-    balance = read_sol_balance(schedule.user)
+    balance = Sdp::Sol.read_balance(schedule.user.sdp_wallet_id)
 
     if balance.nil?
       return record_failure(schedule, execution, "Couldn't read the wallet balance — skipped this payment.")
-    elsif amount + FEE_BUFFER > BigDecimal(balance.to_s)
+    elsif amount + Sdp::Sol.fee_buffer > balance
       return record_failure(
         schedule, execution,
-        "Not enough SOL — balance is #{balance} SOL, needed #{(amount + FEE_BUFFER).to_s('F')} including the network fee."
+        "Not enough SOL — balance is #{Sdp::Sol.format(balance)} SOL, " \
+        "needed #{Sdp::Sol.format(amount + Sdp::Sol.fee_buffer)} including the network fee."
       )
     end
 
@@ -94,15 +91,5 @@ class RecurringTickJob < ApplicationJob
       status: failures >= RecurringPayment::MAX_CONSECUTIVE_FAILURES ? "paused" : schedule.status,
       next_run_at: schedule.boundary_after(execution.period_index) # period is spent — no retry within it
     )
-  end
-
-  # SOL ui_amount string, or nil when unknown (SDP unreachable or the SOL row
-  # missing — upstream swallows RPC failures; nil must never read as 0).
-  def read_sol_balance(user)
-    balances = Sdp.client.balances(user.sdp_wallet_id)
-    sol = balances.find { |b| b[:token] == "SOL" }
-    sol && sol[:ui_amount]
-  rescue Sdp::Error
-    nil
   end
 end

@@ -1,0 +1,9 @@
+#!/usr/bin/env ruby
+# One-command demo seed: demo users Ana + Leo with provisioned wallets, plus
+# a faucet-funded treasury wallet for the deposit fallback. Idempotent — run
+# it as often as you like. The logic lives in lib/demo_setup.rb (tested).
+#
+# Requires the local SDP stack on SDP_API_BASE_URL and a valid SDP_API_KEY.
+
+APP_ROOT = File.expand_path("..", __dir__)
+Dir.chdir(APP_ROOT) { exec "bin/rails", "runner", "DemoSetup.new.call" }

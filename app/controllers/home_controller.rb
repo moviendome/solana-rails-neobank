@@ -8,14 +8,10 @@ class HomeController < ApplicationController
 
   private
 
-  # Returns the SOL ui_amount string, or nil when the balance is unknown —
-  # either SDP is unreachable or the SOL row is missing (SDP swallows upstream
-  # RPC failures). nil renders as "Balance unavailable", never as 0.
+  # Display string for the SOL balance, or nil when unknown — Sdp::Sol
+  # returns nil on unreachable SDP / missing SOL row, and nil renders as
+  # "Balance unavailable", never as 0.
   def fetch_sol_balance
-    balances = Sdp.client.balances(Current.user.sdp_wallet_id)
-    sol = balances.find { |b| b[:token] == "SOL" }
-    sol && sol[:ui_amount]
-  rescue Sdp::Unavailable, Sdp::Timeout
-    nil
+    Sdp::Sol.format(Sdp::Sol.read_balance(Current.user.sdp_wallet_id))
   end
 end

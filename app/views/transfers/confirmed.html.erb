@@ -1,18 +1,21 @@
 <div class="transfer transfer--confirmed">
-  <h1>Money sent</h1>
+  <section class="card result-card result-card--confirmed">
+    <span class="result-card__icon" aria-hidden="true">✓</span>
+    <h1>Money sent</h1>
 
-  <p class="transfer__summary">
-    You sent <strong><%= @amount %> SOL</strong> to <strong><%= @recipient.name %></strong>.
-  </p>
+    <p class="transfer__summary">
+      You sent <strong><%= @amount %> SOL</strong> to <strong><%= @recipient.name %></strong>.
+    </p>
 
-  <p class="transfer__proof">
-    <%= link_to "View proof on Solana Explorer", solana_explorer_tx_url(@signature),
-          target: "_blank", rel: "noopener", class: "transfer__explorer-link" %>
-  </p>
+    <p class="transfer__proof">
+      <%= link_to "View proof on Solana Explorer", solana_explorer_tx_url(@signature),
+            target: "_blank", rel: "noopener", class: "btn btn--ghost transfer__explorer-link" %>
+    </p>
 
-  <p>
-    <%= link_to "See it in your activity", activity_path %> ·
-    <%= link_to "Send more", new_transfer_path %> ·
-    <%= link_to "Back to home", root_path %>
-  </p>
+    <p class="subdued-links">
+      <%= link_to "See it in your activity", activity_path %> ·
+      <%= link_to "Send more", new_transfer_path %> ·
+      <%= link_to "Back to home", root_path %>
+    </p>
+  </section>
 </div>

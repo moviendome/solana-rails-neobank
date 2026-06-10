@@ -5,36 +5,38 @@
     <div class="transfer__error" role="alert"><%= @error %></div>
   <% end %>
 
-  <p class="transfer__balance">
-    <% if @balance %>
-      Available: <strong><%= @balance %></strong> SOL
-      <span class="transfer__fee-note">(a <%= TransfersController::FEE_BUFFER.to_s("F") %> SOL network fee is held back)</span>
-    <% else %>
-      Balance unavailable — you can still try, we'll check before sending.
-    <% end %>
-  </p>
-
-  <%= form_with url: transfers_path, method: :post, class: "transfer__form" do |form| %>
-    <div class="transfer__field">
-      <%= form.label :recipient_id, "To" %>
-      <%= form.select :recipient_id,
-            options_from_collection_for_select(@recipients, :id, :name, @recipient_id.presence&.to_i),
-            { include_blank: "Choose a recipient…" },
-            required: true %>
-    </div>
-
-    <div class="transfer__field">
-      <%= form.label :amount, "Amount (SOL)" %>
-      <%= form.text_field :amount, value: @amount, inputmode: "decimal", placeholder: "0.0", required: true %>
+  <section class="card">
+    <p class="transfer__balance">
       <% if @balance %>
-        <%= link_to "Send max", new_transfer_path(max: 1, recipient_id: @recipient_id), class: "transfer__send-max" %>
+        Available: <strong><%= @balance %></strong> SOL
+        <span class="transfer__fee-note">(a <%= Sdp::Sol::FEE_BUFFER.to_s("F") %> SOL network fee is held back)</span>
+      <% else %>
+        Balance unavailable — you can still try, we'll check before sending.
       <% end %>
-    </div>
+    </p>
 
-    <%= form.submit "Send", class: "transfer__submit", data: { turbo_submits_with: "Sending…" } %>
-  <% end %>
+    <%= form_with url: transfers_path, method: :post, class: "transfer__form" do |form| %>
+      <div class="field transfer__field">
+        <%= form.label :recipient_id, "To" %>
+        <%= form.select :recipient_id,
+              options_from_collection_for_select(@recipients, :id, :name, @recipient_id.presence&.to_i),
+              { include_blank: "Choose a recipient…" },
+              required: true %>
+      </div>
 
-  <p>
+      <div class="field transfer__field">
+        <%= form.label :amount, "Amount (SOL)" %>
+        <%= form.text_field :amount, value: @amount, inputmode: "decimal", placeholder: "0.0", required: true %>
+        <% if @balance %>
+          <%= link_to "Send max", new_transfer_path(max: 1, recipient_id: @recipient_id), class: "transfer__send-max" %>
+        <% end %>
+      </div>
+
+      <%= form.submit "Send", class: "btn transfer__submit", data: { turbo_submits_with: "Sending…" } %>
+    <% end %>
+  </section>
+
+  <p class="subdued-links">
     <%= link_to "Activity", activity_path %> ·
     <%= link_to "Back to home", root_path %>
   </p>

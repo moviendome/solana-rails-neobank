@@ -33,3 +33,6 @@
 # Ignore key files for decrypting credentials and more.
 /config/*.key
 
+
+# Demo treasury wallet id/address written by bin/demo-setup.
+/.demo-treasury

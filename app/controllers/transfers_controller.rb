@@ -12,7 +12,7 @@ require "bigdecimal"
 #      amount > 0) with ZERO SDP calls.
 #   2. Acquire the per-user in-flight lock (TransferLock — atomic UPDATE).
 #      A concurrent second submit is rejected without touching SDP at all.
-#   3. Pre-flight: amount + FEE_BUFFER must fit in the live balance, else an
+#   3. Pre-flight: amount + Sdp::Sol.fee_buffer must fit in the live balance, else an
 #      inline error — the transfer endpoint is never called.
 #   4. create_transfer is synchronous and NEVER retried. On Sdp::Timeout the
 #      outcome is unknown: reconcile via list_transfers (match destination +
@@ -20,10 +20,6 @@ require "bigdecimal"
 #      release the lock after reconciliation completes (ensure).
 class TransfersController < ApplicationController
   before_action :require_ready_wallet
-
-  # ~5000 lamports: one signature's network fee, held back from the
-  # spendable balance so the send itself can pay for its transaction.
-  FEE_BUFFER = BigDecimal("0.000005")
 
   # How far back a listed transfer can be and still count as "ours" when
   # reconciling after a timeout.
@@ -35,7 +31,7 @@ class TransfersController < ApplicationController
     @recipient_id = params[:recipient_id]
 
     if params[:max].present? && @balance.present?
-      max = BigDecimal(@balance.to_s) - FEE_BUFFER
+      max = BigDecimal(@balance.to_s) - Sdp::Sol.fee_buffer
       @amount = max.positive? ? max.to_s("F") : "0"
     end
   end
@@ -84,9 +80,9 @@ class TransfersController < ApplicationController
     # Pre-flight: never hand SDP a transfer that can't pay its own fee.
     if @balance.nil?
       return render_form_again(error: "We couldn't read your balance — try again in a moment.")
-    elsif amount + FEE_BUFFER > BigDecimal(@balance.to_s)
+    elsif amount + Sdp::Sol.fee_buffer > BigDecimal(@balance.to_s)
       return render_form_again(
-        error: "Not enough SOL — you have #{@balance} SOL and need #{(amount + FEE_BUFFER).to_s('F')} " \
+        error: "Not enough SOL — you have #{@balance} SOL and need #{(amount + Sdp::Sol.fee_buffer).to_s('F')} " \
                "including the network fee. Try “Send max”."
       )
     end
@@ -188,13 +184,9 @@ class TransfersController < ApplicationController
     nil
   end
 
-  # SOL ui_amount string, or nil when unknown (SDP unreachable or the SOL
-  # row missing — upstream swallows RPC failures; nil must never read as 0).
+  # Display string for the SOL balance, or nil when unknown (Sdp::Sol
+  # returns nil on unreachable SDP / missing SOL row; never read as 0).
   def read_sol_balance
-    balances = Sdp.client.balances(Current.user.sdp_wallet_id)
-    sol = balances.find { |b| b[:token] == "SOL" }
-    sol && sol[:ui_amount]
-  rescue Sdp::Error
-    nil
+    Sdp::Sol.format(Sdp::Sol.read_balance(Current.user.sdp_wallet_id))
   end
 end

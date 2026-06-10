@@ -1,15 +1,18 @@
 <div class="transfer transfer--pending">
-  <h1>We can't confirm yet</h1>
+  <section class="card result-card result-card--pending">
+    <span class="result-card__icon" aria-hidden="true">⏳</span>
+    <h1>We can't confirm yet</h1>
 
-  <p class="transfer__summary">
-    Your transfer of <strong><%= @amount %> SOL</strong> to <strong><%= @recipient.name %></strong>
-    reached the network and is still processing.
-  </p>
+    <p class="transfer__summary">
+      Your transfer of <strong><%= @amount %> SOL</strong> to <strong><%= @recipient.name %></strong>
+      reached the network and is still processing.
+    </p>
 
-  <p>
-    Don't send it again — it should confirm in a few seconds.
-    Check your <%= link_to "activity", activity_path %> for the confirmation and explorer proof.
-  </p>
+    <p>
+      Don't send it again — it should confirm in a few seconds.
+      Check your <%= link_to "activity", activity_path %> for the confirmation and explorer proof.
+    </p>
 
-  <p><%= link_to "Back to home", root_path %></p>
+    <p class="subdued-links"><%= link_to "Back to home", root_path %></p>
+  </section>
 </div>

@@ -1,19 +1,22 @@
 <div class="transfer transfer--unknown">
-  <h1>We can't confirm yet</h1>
+  <section class="card result-card result-card--pending">
+    <span class="result-card__icon" aria-hidden="true">?</span>
+    <h1>We can't confirm yet</h1>
 
-  <p class="transfer__summary">
-    The payments service timed out before confirming your transfer of
-    <strong><%= @amount %> SOL</strong> to <strong><%= @recipient.name %></strong>,
-    and we found no record of it.
-  </p>
+    <p class="transfer__summary">
+      The payments service timed out before confirming your transfer of
+      <strong><%= @amount %> SOL</strong> to <strong><%= @recipient.name %></strong>,
+      and we found no record of it.
+    </p>
 
-  <p>
-    It looks like the money did not move, so it's safe to try again —
-    but double-check your <%= link_to "activity", activity_path %> first if you want to be sure.
-  </p>
+    <p>
+      It looks like the money did not move, so it's safe to try again —
+      but double-check your <%= link_to "activity", activity_path %> first if you want to be sure.
+    </p>
 
-  <p>
-    <%= link_to "Try again", new_transfer_path(recipient_id: @recipient.id, amount: @amount), class: "transfer__retry" %> ·
-    <%= link_to "Back to home", root_path %>
-  </p>
+    <p class="actions-row" style="justify-content: center;">
+      <%= link_to "Try again", new_transfer_path(recipient_id: @recipient.id, amount: @amount), class: "btn transfer__retry" %>
+    </p>
+    <p class="subdued-links"><%= link_to "Back to home", root_path %></p>
+  </section>
 </div>

@@ -1,5 +1,6 @@
 <div class="auth-card">
   <h1>Create your account</h1>
+  <p class="auth-card__tagline">An account comes with a real Solana wallet — set up for you, instantly.</p>
 
   <%= form_with model: @user, url: registration_path do |form| %>
     <% if @user.errors.any? %>
@@ -33,9 +34,9 @@
     </div>
 
     <div class="actions">
-      <%= form.submit "Sign up" %>
+      <%= form.submit "Sign up", class: "btn" %>
     </div>
   <% end %>
 
-  <p><%= link_to "Already have an account? Sign in", new_session_path %></p>
+  <p class="auth-card__footer"><%= link_to "Already have an account? Sign in", new_session_path %></p>
 </div>

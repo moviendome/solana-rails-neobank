@@ -97,19 +97,14 @@ class DepositsController < ApplicationController
       sleep(poll_interval) if attempt.positive?
       sol = read_sol_balance
       next if sol.nil?
-      return true if pre_deposit_sol.nil? || BigDecimal(sol.to_s) > BigDecimal(pre_deposit_sol.to_s)
+      return true if pre_deposit_sol.nil? || sol > pre_deposit_sol
     end
     false
   end
 
-  # SOL ui_amount string, or nil when unknown (SDP unreachable or SOL row
-  # missing — upstream swallows RPC failures).
+  # SOL balance as BigDecimal, or nil when unknown (see Sdp::Sol).
   def read_sol_balance
-    balances = Sdp.client.balances(Current.user.sdp_wallet_id)
-    sol = balances.find { |b| b[:token] == "SOL" }
-    sol && sol[:ui_amount]
-  rescue Sdp::Error
-    nil
+    Sdp::Sol.read_balance(Current.user.sdp_wallet_id)
   end
 
   def poll_interval
