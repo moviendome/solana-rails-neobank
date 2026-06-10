@@ -208,8 +208,8 @@ class DepositsControllerTest < ActionDispatch::IntegrationTest
             walletBalances: {
               walletId: WALLET_ID,
               address: ADDRESS,
-              balances: [{ token: "SOL", mint: "So111", amount: (amount.to_f * 1_000_000_000).to_i.to_s,
-                           uiAmount: amount, decimals: 9 }]
+              balances: [ { token: "SOL", mint: "So111", amount: (amount.to_f * 1_000_000_000).to_i.to_s,
+                           uiAmount: amount, decimals: 9 } ]
             }
           },
           meta: {}

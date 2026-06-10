@@ -21,7 +21,7 @@ module Sdp
         body = JSON.parse(req.body)
         body["jsonrpc"] == "2.0" &&
           body["method"] == "requestAirdrop" &&
-          body["params"] == [ADDRESS, LAMPORTS] &&
+          body["params"] == [ ADDRESS, LAMPORTS ] &&
           req.headers["Content-Type"] == "application/json"
       end
     end

@@ -48,7 +48,7 @@ module Sdp
       request = Net::HTTP::Post.new(uri)
       request["Content-Type"] = "application/json"
       request.body = JSON.generate(
-        jsonrpc: "2.0", id: 1, method: "requestAirdrop", params: [address, lamports]
+        jsonrpc: "2.0", id: 1, method: "requestAirdrop", params: [ address, lamports ]
       )
 
       response = Net::HTTP.start(
