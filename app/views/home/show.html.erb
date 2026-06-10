@@ -9,6 +9,7 @@
       <% else %>
         <p class="balance__unavailable">Balance unavailable — try again in a moment.</p>
       <% end %>
+      <p><%= link_to "Add money", new_deposit_path, class: "balance__add-money" %></p>
     </section>
 
     <section class="wallet">
