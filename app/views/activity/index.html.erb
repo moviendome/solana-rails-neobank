@@ -1,0 +1,43 @@
+<%# Recipient-side rows lag a few seconds behind a send — refresh briefly
+    so incoming money appears without a manual reload. %>
+<% content_for :head do %>
+  <meta http-equiv="refresh" content="5">
+<% end %>
+
+<div class="activity">
+  <h1>Activity</h1>
+
+  <% if @entries.nil? %>
+    <p class="activity__unavailable">Activity is unavailable right now — try again in a moment.</p>
+  <% elsif @entries.empty? %>
+    <p class="activity__empty">No activity yet. <%= link_to "Add money", new_deposit_path %> to get started.</p>
+  <% else %>
+    <ul class="activity__list">
+      <% @entries.each do |entry| %>
+        <li class="activity__row activity__row--<%= entry.status %>">
+          <span class="activity__label"><%= entry.label %></span>
+          <span class="activity__amount">
+            <%= entry.direction == "inbound" ? "+" : "−" %><%= entry.amount %> SOL
+          </span>
+
+          <% case entry.status %>
+          <% when "processing" %>
+            <span class="activity__status activity__status--pending">Pending…</span>
+          <% when "failed" %>
+            <span class="activity__status activity__status--failed">Failed — no money moved</span>
+          <% else %>
+            <% if entry.signature.present? %>
+              <%= link_to "Proof", solana_explorer_tx_url(entry.signature),
+                    target: "_blank", rel: "noopener", class: "activity__proof" %>
+            <% end %>
+          <% end %>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+
+  <p>
+    <%= link_to "Send money", new_transfer_path %> ·
+    <%= link_to "Back to home", root_path %>
+  </p>
+</div>

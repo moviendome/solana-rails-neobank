@@ -7,4 +7,11 @@ module ApplicationHelper
 
     "#{value.first(head)}…#{value.last(tail)}"
   end
+
+  # Solana Explorer link for a transaction signature. The ?cluster=devnet
+  # param is REQUIRED (KTD3) — without it the explorer looks at mainnet and
+  # renders "transaction not found".
+  def solana_explorer_tx_url(signature)
+    "https://explorer.solana.com/tx/#{signature}?cluster=devnet"
+  end
 end

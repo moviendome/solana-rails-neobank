@@ -3,6 +3,8 @@ Rails.application.routes.draw do
   resource :registration, only: %i[new create]
   resources :passwords, param: :token
   resource :deposit, only: %i[new create]
+  resources :transfers, only: %i[new create]
+  get "activity" => "activity#index", as: :activity
 
   root "home#show"
   # Define your application routes per the DSL in https://guides.rubyonrails.org/routing.html
