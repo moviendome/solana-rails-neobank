@@ -63,6 +63,11 @@ DEMO_FAST_INTERVALS=1 bin/dev                    # seconds-scale recurring inter
 
 `bin/dev` runs Solid Queue inside Puma (`SOLID_QUEUE_IN_PUMA=1`), so recurring payments fire without a separate worker. Leave `DEMO_FAST_INTERVALS` unset for sane (hourly+) interval floors.
 
+
+## Known limitation (v0.27 upstream)
+
+SDP's `local` custody provider supports exactly **one wallet per project** (`supportsAdditionalWalletCreation: false` — the only provider without it). Wallet-per-user therefore requires a managed custody provider; Privy, Coinbase CDP, and Turnkey have free individual tiers and work with this app unchanged. Two further local-dev notes: custody routes hang under `wrangler dev` (workerd) but work on SDP's Node runtime, and the first wallet call after API boot is slow. Both are documented upstream-facing in the build-in-public friction log.
+
 ## A note on the production pattern
 
 This demo runs on the **seeded `api_admin` key** because `POST /v1/wallets` requires `custody:admin` — a local-dev convenience, never the production shape. A real app would use a least-privilege `api_developer` key created with `provisionWallet: true`, keep it in a secrets manager, and never let it near a browser. The key here lives in env vars, server-side only.
