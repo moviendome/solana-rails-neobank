@@ -1,0 +1,47 @@
+require "test_helper"
+
+class RegistrationsControllerTest < ActionDispatch::IntegrationTest
+  test "signup with valid details creates a user and signs in" do
+    assert_difference("User.count", 1) do
+      post registration_path, params: {
+        user: {
+          name: "Ana Demo",
+          email_address: "ana@example.com",
+          password: "secret123",
+          password_confirmation: "secret123"
+        }
+      }
+    end
+    assert_redirected_to root_path
+    follow_redirect!
+    assert_response :success
+  end
+
+  test "signup with mismatched passwords re-renders with errors" do
+    assert_no_difference("User.count") do
+      post registration_path, params: {
+        user: {
+          name: "Ana Demo",
+          email_address: "ana@example.com",
+          password: "secret123",
+          password_confirmation: "different"
+        }
+      }
+    end
+    assert_response :unprocessable_entity
+  end
+
+  test "signup without name re-renders with errors" do
+    assert_no_difference("User.count") do
+      post registration_path, params: {
+        user: {
+          name: "",
+          email_address: "ana@example.com",
+          password: "secret123",
+          password_confirmation: "secret123"
+        }
+      }
+    end
+    assert_response :unprocessable_entity
+  end
+end

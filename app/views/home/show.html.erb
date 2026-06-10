@@ -1,0 +1,6 @@
+<div class="home">
+  <h1>Hello, <%= Current.user.name.presence || Current.user.email_address %></h1>
+  <p>Your account is ready.</p>
+
+  <%= button_to "Sign out", session_path, method: :delete %>
+</div>
