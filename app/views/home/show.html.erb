@@ -1,6 +1,36 @@
 <div class="home">
   <h1>Hello, <%= Current.user.name.presence || Current.user.email_address %></h1>
-  <p>Your account is ready.</p>
+
+  <% if Current.user.wallet_ready? %>
+    <section class="balance">
+      <h2>Balance</h2>
+      <% if @sol_balance %>
+        <p class="balance__amount"><strong><%= @sol_balance %></strong> SOL</p>
+      <% else %>
+        <p class="balance__unavailable">Balance unavailable — try again in a moment.</p>
+      <% end %>
+    </section>
+
+    <section class="wallet">
+      <h2>Your wallet</h2>
+      <p class="wallet__address">
+        <code title="<%= Current.user.wallet_address %>"><%= truncate_middle(Current.user.wallet_address) %></code>
+        <button type="button"
+                class="wallet__copy"
+                onclick="navigator.clipboard.writeText(this.dataset.address); this.textContent = 'Copied!';"
+                data-address="<%= Current.user.wallet_address %>">Copy</button>
+      </p>
+    </section>
+  <% else %>
+    <%# Wallet provisioning runs in the background — poll until it lands. %>
+    <% content_for :head do %>
+      <meta http-equiv="refresh" content="2">
+    <% end %>
+    <section class="setting-up">
+      <h2>Setting up your account…</h2>
+      <p>We're creating your wallet. This usually takes a few seconds.</p>
+    </section>
+  <% end %>
 
   <%= button_to "Sign out", session_path, method: :delete %>
 </div>

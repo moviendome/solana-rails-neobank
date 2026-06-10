@@ -1,6 +1,8 @@
 require "test_helper"
 
 class RegistrationsControllerTest < ActionDispatch::IntegrationTest
+  include ActiveJob::TestHelper
+
   test "signup with valid details creates a user and signs in" do
     assert_difference("User.count", 1) do
       post registration_path, params: {
@@ -15,6 +17,19 @@ class RegistrationsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to root_path
     follow_redirect!
     assert_response :success
+  end
+
+  test "signup enqueues exactly one wallet provisioning job" do
+    assert_enqueued_jobs 1, only: ProvisionWalletJob do
+      post registration_path, params: {
+        user: {
+          name: "Ana Demo",
+          email_address: "ana@example.com",
+          password: "secret123",
+          password_confirmation: "secret123"
+        }
+      }
+    end
   end
 
   test "signup with mismatched passwords re-renders with errors" do

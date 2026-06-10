@@ -6,4 +6,18 @@ class User < ApplicationRecord
 
   validates :name, presence: true
   validates :email_address, presence: true, uniqueness: true
+
+  # Wallet provisioning is async (ProvisionWalletJob) so signup never blocks
+  # on the SDP API. Fires after commit so the job can reliably load the user.
+  after_create_commit :enqueue_wallet_provisioning
+
+  def wallet_ready?
+    sdp_wallet_id.present? && wallet_address.present?
+  end
+
+  private
+
+  def enqueue_wallet_provisioning
+    ProvisionWalletJob.perform_later(self)
+  end
 end
