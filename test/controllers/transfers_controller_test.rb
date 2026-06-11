@@ -27,6 +27,7 @@ class TransfersControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to receipt_transfers_path
     follow_redirect!
     assert_response :success
+    assert_no_match(/recipient_id/, response.body) # flash hash must not leak as a banner
     assert_match "Money sent", response.body
     assert_match "Rita Recipient", response.body
     assert_match "https://explorer.solana.com/tx/5sigHappyPath111?cluster=devnet", response.body

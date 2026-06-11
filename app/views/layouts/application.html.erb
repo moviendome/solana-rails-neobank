@@ -40,7 +40,9 @@
     </header>
 
     <main class="container">
-      <% flash.each do |type, message| %>
+      <%# Only user-facing flash types render as banners — structured flash
+          entries (e.g. transfer receipts) are consumed by their own views. %>
+      <% { "notice" => flash[:notice], "alert" => flash[:alert] }.compact.each do |type, message| %>
         <div class="flash flash--<%= type %>"><%= message %></div>
       <% end %>
 
