@@ -19,21 +19,25 @@
       <ul class="activity__list">
         <% @entries.each do |entry| %>
           <li class="activity__row activity__row--<%= entry.status %>">
-            <span class="activity__label"><%= entry.label %></span>
+            <%= render "shared/activity_icon", kind: activity_entry_kind(entry) %>
 
-            <% case entry.status %>
-            <% when "processing" %>
-              <span class="activity__status activity__status--pending">Pending…</span>
-            <% when "failed" %>
-              <span class="activity__status activity__status--failed">Failed — no money moved</span>
-            <% else %>
-              <% if entry.signature.present? %>
-                <%= link_to "Proof", solana_explorer_tx_url(entry.signature),
-                      target: "_blank", rel: "noopener", class: "activity__proof" %>
+            <span class="activity__body">
+              <span class="activity__label"><%= entry.label %></span>
+
+              <% case entry.status %>
+              <% when "processing" %>
+                <span class="activity__status activity__status--pending">Pending…</span>
+              <% when "failed" %>
+                <span class="activity__status activity__status--failed">Failed — no money moved</span>
+              <% else %>
+                <% if entry.signature.present? %>
+                  <%= link_to "Proof", solana_explorer_tx_url(entry.signature),
+                        target: "_blank", rel: "noopener", class: "activity__proof" %>
+                <% end %>
               <% end %>
-            <% end %>
+            </span>
 
-            <span class="activity__amount">
+            <span class="activity__amount activity__amount--<%= entry.direction %>">
               <%= entry.direction == "inbound" ? "+" : "−" %><%= entry.amount %> SOL
             </span>
           </li>
