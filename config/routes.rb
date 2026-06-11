@@ -4,7 +4,9 @@ Rails.application.routes.draw do
   resources :passwords, param: :token
   resource :deposit, only: %i[new create]
   resource :balance, only: :show
-  resources :transfers, only: %i[new create]
+  resources :transfers, only: %i[new create] do
+    get :receipt, on: :collection
+  end
   resources :recurring_payments, only: %i[index new create] do
     member do
       patch :cancel

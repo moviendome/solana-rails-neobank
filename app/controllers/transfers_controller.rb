@@ -69,6 +69,24 @@ class TransfersController < ApplicationController
     end
   end
 
+  # GET /transfers/receipt — renders the outcome stashed by redirect_to_receipt.
+  # Refreshing or revisiting without a fresh receipt returns to the form.
+  def receipt
+    data = flash[:transfer_receipt]
+    return redirect_to new_transfer_path if data.blank?
+
+    @recipient = User.find_by(id: data["recipient_id"])
+    return redirect_to new_transfer_path if @recipient.nil?
+
+    @amount = data["amount"]
+    @signature = data["signature"]
+    case data["outcome"]
+    when "confirmed" then render :confirmed
+    when "pending" then render :pending
+    else render :unknown
+    end
+  end
+
   private
 
   def send_money(recipient, amount)
@@ -91,8 +109,7 @@ class TransfersController < ApplicationController
       destination: recipient.wallet_address,
       amount: @amount
     )
-    @signature = transfer.signature
-    render :confirmed
+    redirect_to_receipt(:confirmed, recipient: recipient, amount: @amount, signature: transfer.signature)
   rescue Sdp::Timeout
     reconcile_after_timeout(recipient, amount, attempt_started_at)
   rescue Sdp::TransactionFailed => e
@@ -106,16 +123,28 @@ class TransfersController < ApplicationController
   def reconcile_after_timeout(recipient, amount, attempt_started_at)
     match = find_recent_matching_transfer(recipient, amount, attempt_started_at)
 
-    @amount = Sdp::Sol.format(amount)
+    formatted = Sdp::Sol.format(amount)
     case match&.dig(:status)
     when "confirmed", "finalized"
-      @signature = match[:signature]
-      render :confirmed
+      redirect_to_receipt(:confirmed, recipient: recipient, amount: formatted, signature: match[:signature])
     when "processing"
-      render :pending
+      redirect_to_receipt(:pending, recipient: recipient, amount: formatted)
     else
-      render :unknown
+      redirect_to_receipt(:unknown, recipient: recipient, amount: formatted)
     end
+  end
+
+  # Turbo requires form submissions to answer with a redirect — rendering the
+  # outcome page directly leaves the browser sitting on the form. PRG: stash
+  # the receipt in flash, redirect, render it from the GET.
+  def redirect_to_receipt(outcome, recipient:, amount:, signature: nil)
+    flash[:transfer_receipt] = {
+      "outcome" => outcome.to_s,
+      "recipient_id" => recipient.id,
+      "amount" => amount,
+      "signature" => signature
+    }
+    redirect_to receipt_transfers_path, status: :see_other
   end
 
   def find_recent_matching_transfer(recipient, amount, attempt_started_at)

@@ -24,6 +24,8 @@ class TransfersControllerTest < ActionDispatch::IntegrationTest
 
     post transfers_path, params: { recipient_id: @recipient.id, amount: "1" }
 
+    assert_redirected_to receipt_transfers_path
+    follow_redirect!
     assert_response :success
     assert_match "Money sent", response.body
     assert_match "Rita Recipient", response.body
@@ -53,6 +55,8 @@ class TransfersControllerTest < ActionDispatch::IntegrationTest
 
     post transfers_path, params: { recipient_id: @recipient.id, amount: "0.999995" }
 
+    assert_redirected_to receipt_transfers_path
+    follow_redirect!
     assert_response :success
     assert_match "Money sent", response.body
   end
@@ -132,6 +136,8 @@ class TransfersControllerTest < ActionDispatch::IntegrationTest
 
     post transfers_path, params: { recipient_id: @recipient.id, amount: "1" }
 
+    assert_redirected_to receipt_transfers_path
+    follow_redirect!
     assert_response :success
     assert_match "Money sent", response.body
   end
@@ -145,6 +151,8 @@ class TransfersControllerTest < ActionDispatch::IntegrationTest
 
     post transfers_path, params: { recipient_id: @recipient.id, amount: "1" }
 
+    assert_redirected_to receipt_transfers_path
+    follow_redirect!
     assert_response :success
     assert_match "We can't confirm yet", response.body
     assert_match "still processing", response.body
@@ -160,6 +168,8 @@ class TransfersControllerTest < ActionDispatch::IntegrationTest
 
     post transfers_path, params: { recipient_id: @recipient.id, amount: "1" }
 
+    assert_redirected_to receipt_transfers_path
+    follow_redirect!
     assert_response :success
     assert_match "Money sent", response.body
     assert_match "https://explorer.solana.com/tx/5sigReconciled222?cluster=devnet", response.body
@@ -173,6 +183,8 @@ class TransfersControllerTest < ActionDispatch::IntegrationTest
 
     post transfers_path, params: { recipient_id: @recipient.id, amount: "1" }
 
+    assert_redirected_to receipt_transfers_path
+    follow_redirect!
     assert_response :success
     assert_match "We can't confirm yet", response.body
     assert_match "safe to try again", response.body
@@ -191,6 +203,8 @@ class TransfersControllerTest < ActionDispatch::IntegrationTest
 
     post transfers_path, params: { recipient_id: @recipient.id, amount: "1" }
 
+    assert_redirected_to receipt_transfers_path
+    follow_redirect!
     assert_response :success
     assert_match "We can't confirm yet", response.body
     assert_match "safe to try again", response.body
@@ -207,6 +221,8 @@ class TransfersControllerTest < ActionDispatch::IntegrationTest
 
     post transfers_path, params: { recipient_id: @recipient.id, amount: "1" }
 
+    assert_redirected_to receipt_transfers_path
+    follow_redirect!
     assert_response :success
     assert_match "safe to try again", response.body
   end
@@ -227,6 +243,8 @@ class TransfersControllerTest < ActionDispatch::IntegrationTest
 
     post transfers_path, params: { recipient_id: @recipient.id, amount: "1" }
 
+    assert_redirected_to receipt_transfers_path
+    follow_redirect!
     assert_response :success
     assert_match "We can't confirm yet", response.body
     assert_match "safe to try again", response.body
@@ -243,6 +261,8 @@ class TransfersControllerTest < ActionDispatch::IntegrationTest
 
     post transfers_path, params: { recipient_id: @recipient.id, amount: "1" }
 
+    assert_redirected_to receipt_transfers_path
+    follow_redirect!
     assert_response :success
     assert_match "safe to try again", response.body
   end
@@ -268,6 +288,8 @@ class TransfersControllerTest < ActionDispatch::IntegrationTest
     stub_transfer_success(signature: "5sigSecondTry333")
     post transfers_path, params: { recipient_id: @recipient.id, amount: "1" }
 
+    assert_redirected_to receipt_transfers_path
+    follow_redirect!
     assert_response :success
     assert_match "5sigSecondTry333", response.body
   end
@@ -278,6 +300,8 @@ class TransfersControllerTest < ActionDispatch::IntegrationTest
 
     post transfers_path, params: { recipient_id: @recipient.id, amount: "1" }
 
+    assert_redirected_to receipt_transfers_path
+    follow_redirect!
     assert_response :success
     assert_nil @user.reload.transfer_in_flight_at
   end
