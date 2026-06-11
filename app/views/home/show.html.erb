@@ -18,9 +18,13 @@
       <p class="hero__greeting">Hello, <%= Current.user.name.presence || Current.user.email_address %></p>
 
       <%# Centered balance; the eye toggle's state persists across
-          broadcast updates via localStorage. %>
+          broadcast updates via localStorage. Skeleton shows during the
+          frame's one initial load. %>
       <%= turbo_frame_tag "balance", src: balance_path do %>
-        <p class="balance__amount balance__amount--loading">…</p>
+        <div class="balance-skeleton" aria-hidden="true">
+          <span class="skeleton skeleton--balance"></span>
+          <span class="skeleton skeleton--balance-sub"></span>
+        </div>
       <% end %>
 
       <%# The address pill stands where Revolut puts "Accounts". %>
@@ -54,9 +58,24 @@
     </section>
 
     <%# Compact recent-transactions sheet — lazily loaded, then kept live
-        by the wallet stream broadcasts. %>
+        by the wallet stream broadcasts. Skeleton rows mimic the real
+        activity rows (disc + two lines + amount) until the frame loads. %>
     <%= turbo_frame_tag "latest-activity", src: latest_activity_path do %>
-      <section class="latest-activity card"><p class="activity__loading">…</p></section>
+      <section class="latest-activity card" aria-hidden="true">
+        <h2 class="latest-activity__title">Latest activity</h2>
+        <ul class="activity__list">
+          <% 3.times do %>
+            <li class="activity__row activity__row--skeleton">
+              <span class="skeleton skeleton--disc"></span>
+              <span class="activity__body">
+                <span class="skeleton skeleton--line"></span>
+                <span class="skeleton skeleton--line skeleton--line-short"></span>
+              </span>
+              <span class="skeleton skeleton--amount"></span>
+            </li>
+          <% end %>
+        </ul>
+      </section>
     <% end %>
   <% else %>
     <%# Wallet provisioning runs in the background — re-visit until it lands.

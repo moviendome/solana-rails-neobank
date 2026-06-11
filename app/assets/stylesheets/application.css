@@ -393,7 +393,41 @@ main.container { padding-top: 2rem; padding-bottom: 3rem; }
   letter-spacing: 0;
   color: rgba(255, 255, 255, 0.66);
 }
-.balance__amount--loading { color: rgba(255, 255, 255, 0.4); }
+/* Skeleton placeholders for the lazily-loaded home frames. Shimmer is a
+   sliding background gradient; sizes mirror the real content so nothing
+   jumps when the frame swaps in. */
+.skeleton {
+  display: inline-block;
+  border-radius: 8px;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.07) 25%,
+    rgba(255, 255, 255, 0.15) 50%,
+    rgba(255, 255, 255, 0.07) 75%
+  );
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.4s ease-in-out infinite;
+}
+@keyframes skeleton-shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+.balance-skeleton {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.55rem;
+  /* Match .balance-toggle's vertical footprint (amount line + usd line). */
+  padding: 0.35rem 0;
+}
+.skeleton--balance { width: 11rem; height: 2.6rem; border-radius: 12px; }
+.skeleton--balance-sub { width: 5.5rem; height: 0.9rem; }
+.skeleton--disc { width: 36px; height: 36px; border-radius: 12px; flex: none; }
+.skeleton--line { width: 58%; height: 0.8rem; }
+.skeleton--line-short { width: 36%; }
+.skeleton--amount { width: 3.4rem; height: 0.85rem; flex: none; }
+.activity__row--skeleton { border-bottom-color: transparent; }
+.activity__row--skeleton:hover { background: none; }
 .balance__unavailable { color: rgba(255, 255, 255, 0.66); margin: 0.4rem 0; }
 /* Masked by default; the eye reveals. State lives on data-revealed. */
 .balance-toggle[data-revealed="false"] .balance__value { display: none; }
@@ -494,7 +528,6 @@ main.container { padding-top: 2rem; padding-bottom: 3rem; }
   text-decoration: none;
 }
 .latest-activity__all a:hover { text-decoration: underline; }
-.activity__loading { color: var(--text-faint); text-align: center; margin: 0.6rem 0; }
 
 /* --- home: provisioning state ----------------------------------------------------- */
 
