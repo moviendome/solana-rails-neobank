@@ -43,7 +43,7 @@ class DepositsControllerTest < ActionDispatch::IntegrationTest
     post deposit_path
 
     assert_redirected_to root_path
-    assert_equal "Money added — 1 SOL is in your account.", flash[:notice]
+    assert_equal "Money added — 0.1 SOL is in your account.", flash[:notice]
     assert_not_requested :post, "#{SDP_URL}/v1/payments/transfers"
   end
 
@@ -58,11 +58,11 @@ class DepositsControllerTest < ActionDispatch::IntegrationTest
     post deposit_path
 
     assert_redirected_to root_path
-    assert_equal "Money added — 1 SOL is in your account.", flash[:notice]
+    assert_equal "Money added — 0.1 SOL is in your account.", flash[:notice]
     assert_requested(:post, "#{SDP_URL}/v1/payments/transfers") do |req|
       body = JSON.parse(req.body)
       body["source"] == TREASURY && body["destination"] == ADDRESS &&
-        body["amount"] == "1" && body["token"] == "SOL"
+        body["amount"] == "0.1" && body["token"] == "SOL"
     end
 
     # The 429 cooldown sticks even though the treasury path succeeded.
@@ -145,7 +145,7 @@ class DepositsControllerTest < ActionDispatch::IntegrationTest
     post deposit_path
 
     assert_redirected_to root_path
-    assert_equal "Money added — 1 SOL is in your account.", flash[:notice]
+    assert_equal "Money added — 0.1 SOL is in your account.", flash[:notice]
   end
 
   test "balance never increasing yields soft success, not failure" do
@@ -173,14 +173,14 @@ class DepositsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_match "Faucet cooling down — try again in", response.body
     assert_match "disabled", response.body
-    assert_no_match(/Add 1 SOL/, response.body) # the live button is gone
+    assert_no_match(/Add 0.1 SOL/, response.body) # the live button is gone
   end
 
   test "deposit page shows the live button when no cooldown applies" do
     get new_deposit_path
 
     assert_response :success
-    assert_match "Add 1 SOL", response.body
+    assert_match "Add 0.1 SOL", response.body
     assert_no_match(/Faucet cooling down/, response.body)
   end
 

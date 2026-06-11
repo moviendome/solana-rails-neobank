@@ -4,7 +4,8 @@ require "bigdecimal"
 
 # "Add money": faucet-first devnet funding with a treasury fallback (KTD5).
 #
-# The deposit amount is fixed at 1 SOL for the demo. The flow:
+# The deposit amount is fixed at 0.1 SOL for the demo (devnet faucets
+# reliably grant small amounts; 1 SOL requests are frequently rejected). The flow:
 #
 #   1. Read the pre-deposit SOL balance.
 #   2. requestAirdrop via the devnet faucet (one attempt, never retried).
@@ -20,8 +21,8 @@ require "bigdecimal"
 class DepositsController < ApplicationController
   before_action :require_ready_wallet
 
-  DEPOSIT_SOL = 1
-  DEPOSIT_LAMPORTS = 1_000_000_000 # 1 SOL
+  DEPOSIT_SOL = BigDecimal("0.1")
+  DEPOSIT_LAMPORTS = 100_000_000 # 0.1 SOL
   FAUCET_COOLDOWN_SECONDS = 60
 
   # Polling stays under ~5s total: first read is immediate, then up to four
@@ -43,7 +44,7 @@ class DepositsController < ApplicationController
     case outcome
     when :sent
       if balance_increased?(pre_deposit_sol)
-        redirect_to root_path, notice: "Money added — #{DEPOSIT_SOL} SOL is in your account."
+        redirect_to root_path, notice: "Money added — #{Sdp::Sol.format(DEPOSIT_SOL)} SOL is in your account."
       else
         redirect_to root_path, notice: "Deposit sent — your balance may take a moment to update."
       end
@@ -89,7 +90,7 @@ class DepositsController < ApplicationController
     transfer = Sdp.client.create_transfer(
       source: treasury_wallet_id,
       destination: Current.user.wallet_address,
-      amount: DEPOSIT_SOL.to_s
+      amount: Sdp::Sol.format(DEPOSIT_SOL)
     )
     Rails.logger.info("[deposit] treasury fallback for user #{Current.user.id} (sig #{transfer.signature})")
     :sent
