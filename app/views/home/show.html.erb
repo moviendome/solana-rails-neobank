@@ -11,27 +11,17 @@
       </div>
     <% end %>
 
-    <section class="card balance-card">
-      <h2>Balance</h2>
-      <%# Self-refreshing: the frame re-fetches /balance every few seconds while
-          the tab is visible, so deposits and incoming transfers appear on
-          their own — including ones made from outside the app. %>
-      <%= turbo_frame_tag "balance", src: balance_path,
-            data: { controller: "poll", poll_interval_value: 6000 } do %>
-        <p class="balance__amount balance__amount--loading">…</p>
-      <% end %>
-      <div class="actions-row">
-        <%= link_to "Add money", new_deposit_path, class: "btn btn--ghost balance__add-money" %>
-        <%= link_to "Send money", new_transfer_path, class: "btn balance__send-money" %>
-        <%= link_to "Recurring", recurring_payments_path, class: "btn btn--ghost balance__recurring" %>
-        <%= link_to "Activity", activity_path, class: "btn btn--ghost balance__activity" %>
-      </div>
-    </section>
-
     <section class="card wallet">
       <h2>Your wallet</h2>
       <div class="wallet-card">
         <p class="wallet-card__eyebrow">Lamport · Devnet</p>
+        <%# Balance lives on the card. Self-refreshing: the frame re-fetches
+            /balance every few seconds while the tab is visible; the eye
+            toggle's state persists across refreshes via localStorage. %>
+        <%= turbo_frame_tag "balance", src: balance_path,
+              data: { controller: "poll", poll_interval_value: 6000 } do %>
+          <p class="balance__amount balance__amount--loading">…</p>
+        <% end %>
         <p class="wallet__address">
           <code title="<%= Current.user.wallet_address %>"><%= truncate_middle(Current.user.wallet_address) %></code>
           <button type="button"
@@ -43,6 +33,10 @@
           <span class="wallet-card__holder"><%= Current.user.name.presence || Current.user.email_address %></span>
           <span class="wallet-card__network">SOL</span>
         </p>
+      </div>
+      <div class="actions-row">
+        <%= link_to "Send money", new_transfer_path, class: "btn balance__send-money" %>
+        <%= link_to "Add money", new_deposit_path, class: "btn btn--ghost balance__add-money" %>
       </div>
       <p class="wallet__hint">A real Solana devnet custody wallet, held for you by the bank.</p>
     </section>

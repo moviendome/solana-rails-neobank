@@ -21,6 +21,10 @@ class BalancesControllerTest < ActionDispatch::IntegrationTest
     assert_match %r{<turbo-frame id="balance">}, response.body
     assert_match "1.5", response.body
     assert_match "SOL", response.body
+    # Masked by default with an eye toggle; the value stays in the DOM (CSS-hidden)
+    assert_match 'data-controller="balance-visibility"', response.body
+    assert_match 'data-revealed="false"', response.body
+    assert_match "balance__eye", response.body
   end
 
   test "balances response without a SOL entry renders unavailable, never 0" do

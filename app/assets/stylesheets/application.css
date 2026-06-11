@@ -343,39 +343,50 @@ main.container { padding-top: 2rem; padding-bottom: 3rem; }
 
 .home__greeting { margin-bottom: 1.25rem; }
 
-/* The one glow in the system: a soft radial violet bloom behind the amount. */
-.balance-card {
-  position: relative;
-  overflow: hidden;
-  padding: 1.6rem 1.5rem 1.5rem;
-}
-.balance-card::before {
+/* Balance lives on the wallet card; the system's one glow blooms behind it. */
+.wallet-card::before {
   content: "";
   position: absolute;
-  top: -90px;
-  left: -60px;
-  width: 360px;
-  height: 280px;
-  background: radial-gradient(closest-side, rgba(126, 94, 255, 0.22), transparent 70%);
+  inset: -70px auto auto -50px;
+  width: 300px;
+  height: 240px;
+  background: radial-gradient(closest-side, rgba(126, 94, 255, 0.25), transparent 70%);
   pointer-events: none;
 }
-.balance-card > * { position: relative; }
-.balance-card h2 {
-  color: var(--text-faint);
-  font-size: 0.78rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.14em;
-  margin-bottom: 0.35rem;
+.wallet-card > * { position: relative; }
+
+.balance-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0.15rem 0;
 }
 .balance__amount {
-  font-size: clamp(2.5rem, 7vw, 3rem);
+  font-size: clamp(1.7rem, 5vw, 2.1rem);
   font-weight: 700;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.02em;
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
-  margin: 0 0 0.25rem;
+  margin: 0;
 }
+/* Masked by default; the eye reveals. State lives on data-revealed. */
+.balance-toggle[data-revealed="false"] .balance__value { display: none; }
+.balance-toggle[data-revealed="true"] .balance__mask { display: none; }
+.balance__mask { letter-spacing: 0.18em; color: var(--text); }
+.balance__eye {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-soft);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.balance__eye:hover { background: rgba(255, 255, 255, 0.12); color: var(--text); }
 .balance__amount small {
   font-size: 1.05rem;
   font-weight: 500;
@@ -384,7 +395,6 @@ main.container { padding-top: 2rem; padding-bottom: 3rem; }
 }
 .balance__amount--loading { color: var(--text-faint); }
 .balance__unavailable { color: var(--text-soft); margin: 0.4rem 0 0.6rem; }
-.balance-card .actions-row { margin-top: 1.2rem; }
 
 /* --- home: wallet as virtual card -------------------------------------------------- */
 
@@ -416,6 +426,7 @@ main.container { padding-top: 2rem; padding-bottom: 3rem; }
   transition: transform 0.15s ease, border-color 0.15s ease;
 }
 .wallet-card:hover { transform: translateY(-2px); border-color: rgba(126, 94, 255, 0.45); }
+.wallet .actions-row { margin: 0.2rem 0 0.8rem; }
 
 .wallet-card__eyebrow {
   font-size: 0.7rem;
