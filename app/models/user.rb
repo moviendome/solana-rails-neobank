@@ -20,6 +20,12 @@ class User < ApplicationRecord
     sdp_wallet_id.present? && wallet_address.present?
   end
 
+  # Turbo Stream name the user's screens subscribe to and the realtime
+  # broadcaster publishes on — one stream per wallet (KTD5).
+  def realtime_stream
+    "wallet_#{wallet_address}"
+  end
+
   private
 
   def enqueue_wallet_provisioning

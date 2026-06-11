@@ -14,6 +14,9 @@
 class ActivityFeed
   Entry = Struct.new(:label, :direction, :status, :amount, :signature, :created_at, keyword_init: true)
 
+  # How many rows the home screen's compact strip shows.
+  LATEST_COUNT = 4
+
   def self.entries_for(user, limit: nil)
     new(user).entries(limit: limit)
   end

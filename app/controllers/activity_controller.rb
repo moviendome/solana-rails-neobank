@@ -6,15 +6,13 @@
 class ActivityController < ApplicationController
   before_action :require_ready_wallet
 
-  LATEST_COUNT = 4
-
   def index
     @entries = feed_entries
   end
 
   # GET /activity/latest — the home screen's compact strip (lazy turbo-frame).
   def latest
-    @entries = feed_entries(limit: LATEST_COUNT)
+    @entries = feed_entries(limit: ActivityFeed::LATEST_COUNT)
     render layout: false
   end
 
