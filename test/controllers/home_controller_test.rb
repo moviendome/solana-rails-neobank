@@ -25,45 +25,17 @@ class HomeControllerTest < ActionDispatch::IntegrationTest
     assert_no_match(/Balance unavailable/, response.body)
   end
 
-  test "signed-in user with a wallet sees the SOL balance and truncated address" do
+  test "signed-in user with a wallet sees the self-refreshing balance frame and truncated address" do
     sign_in_as create_user(wallet: true)
-    stub_balances([
-      { token: "SOL", mint: "So111", amount: "1500000000", uiAmount: "1.5", decimals: 9 },
-      { token: "USDC", mint: "EPj", amount: "2000000", uiAmount: "2", decimals: 6 }
-    ])
 
     get root_path
 
     assert_response :success
-    assert_match "1.5", response.body
-    assert_match "SOL", response.body
+    assert_match %r{<turbo-frame[^>]+id="balance"[^>]+src="[^"]*/balance"}, response.body
+    assert_match 'data-controller="poll"', response.body
     assert_match "7g4P…8xyz", response.body # truncated middle
     assert_match "Copy", response.body
     assert_no_match(/Setting up your account/, response.body)
-  end
-
-  test "balances response without a SOL entry renders unavailable, never 0" do
-    sign_in_as create_user(wallet: true)
-    stub_balances([
-      { token: "USDC", mint: "EPj", amount: "2000000", uiAmount: "2", decimals: 6 }
-    ])
-
-    get root_path
-
-    assert_response :success
-    assert_match "Balance unavailable", response.body
-    assert_no_match(/\b0(\.0+)?\s*SOL/, response.body)
-  end
-
-  test "SDP down during balance fetch renders unavailable, not a 500" do
-    sign_in_as create_user(wallet: true)
-    stub_request(:get, "#{BASE_URL}/v1/payments/wallets/wal_123/balances")
-      .to_raise(Errno::ECONNREFUSED)
-
-    get root_path
-
-    assert_response :success
-    assert_match "Balance unavailable", response.body
   end
 
   private

@@ -3,6 +3,7 @@ Rails.application.routes.draw do
   resource :registration, only: %i[new create]
   resources :passwords, param: :token
   resource :deposit, only: %i[new create]
+  resource :balance, only: :show
   resources :transfers, only: %i[new create]
   resources :recurring_payments, only: %i[index new create] do
     member do

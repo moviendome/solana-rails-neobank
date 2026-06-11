@@ -13,10 +13,12 @@
 
     <section class="card balance-card">
       <h2>Balance</h2>
-      <% if @sol_balance %>
-        <p class="balance__amount"><%= @sol_balance %> <small>SOL</small></p>
-      <% else %>
-        <p class="balance__unavailable">Balance unavailable — try again in a moment.</p>
+      <%# Self-refreshing: the frame re-fetches /balance every few seconds while
+          the tab is visible, so deposits and incoming transfers appear on
+          their own — including ones made from outside the app. %>
+      <%= turbo_frame_tag "balance", src: balance_path,
+            data: { controller: "poll", poll_interval_value: 6000 } do %>
+        <p class="balance__amount balance__amount--loading">…</p>
       <% end %>
       <div class="actions-row">
         <%= link_to "Add money", new_deposit_path, class: "btn balance__add-money" %>

@@ -1,0 +1,7 @@
+<%= turbo_frame_tag "balance" do %>
+  <% if @sol_balance %>
+    <p class="balance__amount"><%= Sdp::Sol.format(@sol_balance) %> <small>SOL</small></p>
+  <% else %>
+    <p class="balance__unavailable">Balance unavailable — try again in a moment.</p>
+  <% end %>
+<% end %>
