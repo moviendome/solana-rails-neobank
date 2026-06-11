@@ -12,6 +12,8 @@
 # means (controllers render the honest unavailable state, the broadcaster
 # skips the broadcast entirely).
 class ActivityFeed
+  include WalletDisplayHelper
+
   Entry = Struct.new(:label, :direction, :status, :amount, :signature, :created_at, keyword_init: true)
 
   # How many rows the home screen's compact strip shows.
@@ -55,12 +57,8 @@ class ActivityFeed
       "Recurring · #{execution.recurring_payment.recipient.name}"
     else
       recipient = users[row[:destination]]
-      recipient ? "Sent to #{recipient.name}" : "Sent to #{truncated(row[:destination]) || 'unknown'}"
+      recipient ? "Sent to #{recipient.name}" : "Sent to #{truncate_middle(row[:destination]) || 'unknown'}"
     end
-  end
-
-  def truncated(value)
-    ApplicationController.helpers.truncate_middle(value)
   end
 
   # The user's recurring executions, keyed by on-chain signature — one query,

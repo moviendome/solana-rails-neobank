@@ -21,6 +21,11 @@ puts "[SolanaMonitor] WS: #{config.ws_url.sub(/api-key=.*/, "api-key=***")}"
 Turbo::StreamsChannel.broadcast_replace_to("_ping", target: "_ping", html: "")
 puts "[SolanaMonitor] Solid Cable OK"
 
+# Warm the Jupiter price cache so the first broadcast of a session doesn't
+# stall its balance update behind a cold HTTP fetch (60s TTL, per-process).
+Sdp::Price.sol_usd
+puts "[SolanaMonitor] Price cache warmed"
+
 monitors = {}
 running = true
 
@@ -39,13 +44,15 @@ while running
       monitor = Solrengine::Realtime::AccountMonitor.new(address)
       monitor.start
       monitors[address] = monitor
+    rescue ArgumentError => e
+      # One malformed address must not poison the whole scan pass — log it
+      # and keep subscribing the rest (AccountMonitor validates base58).
+      puts "[SolanaMonitor] Skipping #{address.inspect}: #{e.message}"
     end
 
-    monitors.each_key do |address|
-      unless addresses.include?(address)
-        puts "[SolanaMonitor] Unsubscribing from #{address}"
-        monitors.delete(address).stop
-      end
+    (monitors.keys - addresses).each do |address|
+      puts "[SolanaMonitor] Unsubscribing from #{address}"
+      monitors.delete(address).stop
     end
   rescue => e
     puts "[SolanaMonitor] Scan error: #{e.class}: #{e.message}"

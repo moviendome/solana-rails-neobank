@@ -76,27 +76,8 @@ class ActivityFeedTest < ActiveSupport::TestCase
 
   private
 
-  def create_wallet_user(name, email, wallet_id, address)
-    user = User.create!(name: name, email_address: email, password: "secret123")
-    user.update!(sdp_wallet_id: wallet_id, wallet_address: address)
-    user
-  end
-
+  # create_wallet_user and row come from WalletTestHelper (test_helper.rb).
   def stub_transfer_list(rows)
-    stub_request(:get, "#{SDP_URL}/v1/payments/transfers")
-      .with(query: { "wallet" => WALLET_ID })
-      .to_return(
-        status: 200,
-        headers: { "Content-Type" => "application/json" },
-        body: { data: { transfers: rows }, meta: {} }.to_json
-      )
-  end
-
-  def row(direction:, status:, signature:, source:, destination:, amount:)
-    {
-      id: "tr_#{signature || rand(1000)}", direction: direction, status: status,
-      signature: signature, token: "SOL", amount: amount,
-      source: source, destination: destination, createdAt: Time.current.iso8601
-    }
+    super(rows, wallet_id: WALLET_ID)
   end
 end

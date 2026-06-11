@@ -15,9 +15,13 @@ module Realtime
     setup do
       @user = create_wallet_user("Rita Realtime", "rita@example.com", WALLET_ID, ADDRESS)
       @friend = create_wallet_user("Frida Friend", "frida-rt@example.com", FRIEND_WALLET_ID, FRIEND_ADDRESS)
+      WalletBroadcaster.retry_delay = 0 # failure paths retry; don't sleep in tests
     end
 
-    teardown { WebMock.reset! }
+    teardown do
+      WalletBroadcaster.retry_delay = 2
+      WebMock.reset!
+    end
 
     test "successful SDP fetch broadcasts balance, latest activity, and feed updates" do
       stub_balances([ sol_row("1.5") ])
@@ -30,15 +34,37 @@ module Realtime
         WalletBroadcaster.call(ADDRESS)
       end
 
-      assert_equal %w[balance latest-activity activity], streams.map { |s| s["target"] }
+      # Activity first, price-dependent balance last — the money movement
+      # must never wait on a slow Jupiter fetch.
+      assert_equal %w[latest-activity activity balance], streams.map { |s| s["target"] }
       assert streams.all? { |s| s["action"] == "update" }
 
-      balance_html = streams[0].to_html
+      balance_html = streams[2].to_html
       assert_includes balance_html, "1.5"
       assert_includes balance_html, "balance-visibility"
 
-      latest_html = streams[1].to_html
+      latest_html = streams[0].to_html
       assert_includes latest_html, "Received from Frida Friend"
+    end
+
+    test "balance broadcast carries the USD line when Jupiter prices SOL" do
+      stub_balances([ sol_row("1.5") ])
+      stub_transfer_list([])
+      stub_request(:get, "https://api.jup.ag/price/v3")
+        .with(query: hash_including({}))
+        .to_return(
+          status: 200,
+          headers: { "Content-Type" => "application/json" },
+          body: { Sdp::Price::SOL_MINT => { "usdPrice" => 100.0 } }.to_json
+        )
+
+      streams = capture_turbo_stream_broadcasts(@user.realtime_stream) do
+        WalletBroadcaster.call(ADDRESS)
+      end
+
+      balance_html = streams[2].to_html
+      assert_includes balance_html, "≈ $150.00"
+      assert_includes balance_html, "balance__usd"
     end
 
     test "SDP transfers failure broadcasts nothing" do
@@ -87,18 +113,17 @@ module Realtime
         WalletBroadcaster.call(ADDRESS)
       end
 
-      latest_html = streams[1].to_html
+      latest_html = streams[0].to_html
       assert_equal ActivityFeed::LATEST_COUNT, latest_html.scan(/activity__row /).size
-      feed_html = streams[2].to_html
+      feed_html = streams[1].to_html
       assert_equal 6, feed_html.scan(/activity__row /).size
     end
 
     private
 
-    def create_wallet_user(name, email, wallet_id, address)
-      user = User.create!(name: name, email_address: email, password: "secret123")
-      user.update!(sdp_wallet_id: wallet_id, wallet_address: address)
-      user
+    # create_wallet_user and row come from WalletTestHelper (test_helper.rb).
+    def stub_transfer_list(rows)
+      super(rows, wallet_id: WALLET_ID)
     end
 
     def sol_row(ui_amount)
@@ -117,24 +142,6 @@ module Realtime
             meta: {}
           }.to_json
         )
-    end
-
-    def stub_transfer_list(rows)
-      stub_request(:get, "#{SDP_URL}/v1/payments/transfers")
-        .with(query: { "wallet" => WALLET_ID })
-        .to_return(
-          status: 200,
-          headers: { "Content-Type" => "application/json" },
-          body: { data: { transfers: rows }, meta: {} }.to_json
-        )
-    end
-
-    def row(direction:, status:, signature:, source:, destination:, amount:)
-      {
-        id: "tr_#{signature}", direction: direction, status: status,
-        signature: signature, token: "SOL", amount: amount,
-        source: source, destination: destination, createdAt: Time.current.iso8601
-      }
     end
   end
 end
