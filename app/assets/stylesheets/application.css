@@ -676,14 +676,6 @@ main.container { padding-top: 2rem; padding-bottom: 3rem; }
   border-color: var(--accent-bright);
 }
 
-.subdued-links {
-  margin-top: 1.5rem;
-  font-size: 0.92rem;
-  color: var(--text-faint);
-}
-.subdued-links a { color: var(--text-soft); }
-.subdued-links a:hover { color: var(--text); }
-
 /* --- activity feed --------------------------------------------------------------------------- */
 
 .activity__list { list-style: none; margin: 0; padding: 0; }
