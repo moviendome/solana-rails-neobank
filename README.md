@@ -59,9 +59,12 @@ bin/demo-setup        # demo users Ana + Leo, treasury wallet, faucet funding (i
 export TREASURY_WALLET_ID=...                    # printed by bin/demo-setup — deposit fallback
 
 DEMO_FAST_INTERVALS=1 bin/dev                    # seconds-scale recurring intervals for the demo
+bin/solana_monitor                               # second terminal — realtime wallet watcher
 ```
 
 `bin/dev` runs Solid Queue inside Puma (`SOLID_QUEUE_IN_PUMA=1`), so recurring payments fire without a separate worker. Leave `DEMO_FAST_INTERVALS` unset for sane (hourly+) interval floors.
+
+`bin/solana_monitor` keeps screens live: it holds an `accountSubscribe` WebSocket per user wallet (public devnet WS by default; set `SOLANA_WS_URL` to a Helius `wss://devnet…` URL for a sturdier connection) and broadcasts Turbo Stream updates — fetched from SDP, never from the chain — over Solid Cable. Without it the app still works; balances and activity are simply as fresh as the last page load.
 
 
 ## Known limitation (v0.27 upstream)

@@ -17,6 +17,11 @@ once the tape rolls there are zero setup steps (R7).
 - [ ] **App running** — `DEMO_FAST_INTERVALS=1 TREASURY_WALLET_ID=... bin/dev`.
       `bin/dev` sets `SOLID_QUEUE_IN_PUMA=1` so recurring ticks fire inside
       Puma — no separate `bin/jobs` process to forget.
+- [ ] **Realtime watcher running** — `bin/solana_monitor` in a second
+      terminal (same env). This is what makes Ana's balance and activity
+      update on camera without a reload. Look for `Solid Cable OK` and one
+      `Subscribing to …` line per demo user. Optionally set `SOLANA_WS_URL`
+      to a Helius `wss://devnet…` URL if the public devnet socket misbehaves.
 - [ ] **Two browser profiles/windows** — one for the fresh signup, one signed
       in as Ana (for the received-money cut).
 - [ ] Optional dry run: send 0.01 SOL once so the first on-camera confirm

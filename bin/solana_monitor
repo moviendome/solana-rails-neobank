@@ -1,0 +1,61 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Realtime wallet watcher — the third dev process (alongside bin/dev and the
+# SDP stack). Holds one accountSubscribe WebSocket per wallet-ready user and,
+# via Solrengine::Realtime.on_account_change (config/initializers/
+# solrengine_realtime.rb), broadcasts SDP-fed Turbo Stream updates through
+# Solid Cable. If this process isn't running, screens are still correct on
+# load — they just don't update live.
+
+require_relative "../config/environment"
+
+SCAN_INTERVAL = 30 # seconds between user-table re-scans (picks up new wallets)
+
+config = Solrengine::Rpc.configuration
+puts "[SolanaMonitor] Network: #{config.network}"
+puts "[SolanaMonitor] WS: #{config.ws_url.sub(/api-key=.*/, "api-key=***")}"
+
+# Startup self-check: a broadcast that raises here means the cable database
+# is missing (run bin/rails db:prepare) — better to die loudly now.
+Turbo::StreamsChannel.broadcast_replace_to("_ping", target: "_ping", html: "")
+puts "[SolanaMonitor] Solid Cable OK"
+
+monitors = {}
+running = true
+
+%w[INT TERM].each do |signal|
+  trap(signal) { running = false }
+end
+
+while running
+  begin
+    addresses = User.wallet_ready.pluck(:wallet_address)
+
+    addresses.each do |address|
+      next if monitors[address]
+
+      puts "[SolanaMonitor] Subscribing to #{address}"
+      monitor = Solrengine::Realtime::AccountMonitor.new(address)
+      monitor.start
+      monitors[address] = monitor
+    end
+
+    monitors.each_key do |address|
+      unless addresses.include?(address)
+        puts "[SolanaMonitor] Unsubscribing from #{address}"
+        monitors.delete(address).stop
+      end
+    end
+  rescue => e
+    puts "[SolanaMonitor] Scan error: #{e.class}: #{e.message}"
+  end
+
+  SCAN_INTERVAL.times do
+    break unless running
+    sleep 1
+  end
+end
+
+puts "[SolanaMonitor] Shutting down…"
+monitors.each_value(&:stop)
