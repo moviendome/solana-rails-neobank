@@ -364,10 +364,19 @@ main.container { padding-top: 2rem; padding-bottom: 3rem; }
 
 .balance-toggle {
   display: flex;
+  flex-wrap: wrap; /* the ≈USD line wraps to its own centered row */
   align-items: center;
   justify-content: center;
   gap: 0.6rem;
   margin: 0;
+}
+.balance__usd {
+  flex-basis: 100%;
+  font-size: 1rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, 0.55);
+  margin: 0.1rem 0 0;
 }
 .balance__amount {
   font-size: clamp(2.4rem, 10vw, 3.2rem);

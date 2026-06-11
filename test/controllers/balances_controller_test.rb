@@ -27,6 +27,44 @@ class BalancesControllerTest < ActionDispatch::IntegrationTest
     assert_match "balance__eye", response.body
   end
 
+  test "balance shows an indicative USD line when Jupiter prices SOL" do
+    sign_in_as create_user(wallet: true)
+    stub_balances([
+      { token: "SOL", mint: "So111", amount: "1500000000", uiAmount: "1.5", decimals: 9 }
+    ])
+    stub_request(:get, "https://api.jup.ag/price/v3")
+      .with(query: hash_including({}))
+      .to_return(
+        status: 200,
+        headers: { "Content-Type" => "application/json" },
+        body: { Sdp::Price::SOL_MINT => { "usdPrice" => 100.0 } }.to_json
+      )
+
+    get balance_path
+
+    assert_response :success
+    assert_match "≈ $150.00", response.body
+    assert_match "balance__usd", response.body
+    assert_match "Indicative", response.body
+  end
+
+  test "Jupiter unavailable renders SOL alone — no empty USD shell" do
+    sign_in_as create_user(wallet: true)
+    stub_balances([
+      { token: "SOL", mint: "So111", amount: "1500000000", uiAmount: "1.5", decimals: 9 }
+    ])
+    stub_request(:get, "https://api.jup.ag/price/v3")
+      .with(query: hash_including({}))
+      .to_timeout
+
+    get balance_path
+
+    assert_response :success
+    assert_match "1.5", response.body
+    assert_no_match(/≈/, response.body)
+    assert_no_match(/balance__usd/, response.body)
+  end
+
   test "balances response without a SOL entry renders unavailable, never 0" do
     sign_in_as create_user(wallet: true)
     stub_balances([

@@ -36,7 +36,7 @@ module Realtime
 
       Turbo::StreamsChannel.broadcast_update_to(
         stream, target: "balance",
-        partial: "balances/balance", locals: { sol: sol }
+        partial: "balances/balance", locals: { sol: sol, usd: Sdp::Price.usd_value_of(sol) }
       )
       Turbo::StreamsChannel.broadcast_update_to(
         stream, target: "latest-activity",

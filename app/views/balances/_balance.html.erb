@@ -1,4 +1,4 @@
-<%# locals: (sol:) -%>
+<%# locals: (sol:, usd: nil) -%>
 <%# Inner content of the "balance" frame — also broadcast by
     Realtime::WalletBroadcaster, so it must render from locals alone. %>
 <% if sol %>
@@ -7,6 +7,14 @@
       <span class="balance__value"><%= Sdp::Sol.format(sol) %> <small>SOL</small></span>
       <span class="balance__mask" aria-hidden="true">••••</span>
     </p>
+    <% if usd %>
+      <%# Indicative only: live mainnet SOL price against a devnet balance.
+          Reuses the mask classes, so the eye toggle hides both lines. %>
+      <p class="balance__usd" title="Indicative — live SOL price, devnet balance">
+        <span class="balance__value">≈ $<%= sprintf("%.2f", usd) %></span>
+        <span class="balance__mask" aria-hidden="true">••</span>
+      </p>
+    <% end %>
     <button type="button" class="balance__eye" data-action="balance-visibility#toggle"
             aria-label="Show or hide balance">
       <svg data-balance-visibility-target="eyeOpen" width="20" height="20" viewBox="0 0 24 24"
