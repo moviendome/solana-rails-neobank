@@ -38,19 +38,19 @@
       </button>
 
       <nav class="action-grid" aria-label="Quick actions">
-        <%= link_to new_deposit_path, class: "action" do %>
+        <%= link_to new_deposit_path, class: "action action--deposit" do %>
           <span class="action__disc"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></span>
           <span class="action__label">Add money</span>
         <% end %>
-        <%= link_to new_transfer_path, class: "action" do %>
+        <%= link_to new_transfer_path, class: "action action--send" do %>
           <span class="action__disc"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="9 7 17 7 17 15"/></svg></span>
           <span class="action__label">Send</span>
         <% end %>
-        <%= link_to recurring_payments_path, class: "action" do %>
+        <%= link_to recurring_payments_path, class: "action action--recurring" do %>
           <span class="action__disc"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2.1l4 4-4 4"/><path d="M3 12.2v-2a4 4 0 0 1 4-4h12.8"/><path d="M7 21.9l-4-4 4-4"/><path d="M21 11.8v2a4 4 0 0 1-4 4H4.2"/></svg></span>
           <span class="action__label">Recurring</span>
         <% end %>
-        <%= link_to activity_path, class: "action" do %>
+        <%= link_to activity_path, class: "action action--activity" do %>
           <span class="action__disc"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg></span>
           <span class="action__label">Activity</span>
         <% end %>

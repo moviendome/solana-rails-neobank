@@ -37,6 +37,7 @@
   --danger-tint: rgba(240, 85, 108, 0.11);
   --warn: #d9a547;
   --warn-tint: rgba(217, 165, 71, 0.11);
+  --info: #6aa6f5;
 
   --radius-sm: 10px;
   --radius: 12px;
@@ -351,7 +352,7 @@ main.container { padding-top: 2rem; padding-bottom: 3rem; }
   margin-bottom: 1rem;
   background:
     radial-gradient(120% 90% at 50% -20%, rgba(126, 94, 255, 0.55), transparent 70%),
-    linear-gradient(180deg, #2b2070 0%, #1c1656 35%, var(--card) 100%);
+    linear-gradient(180deg, #2b2070 0%, #1c1656 35%, var(--surface) 100%);
   border: 1px solid var(--line-strong);
 }
 .hero > * { position: relative; }
@@ -507,6 +508,17 @@ main.container { padding-top: 2rem; padding-bottom: 3rem; }
 }
 .action:hover .action__disc { background: rgba(255, 255, 255, 0.26); }
 .action:active .action__disc { transform: scale(0.94); }
+
+/* Per-action tints, echoing the activity feed's color language:
+   green = money in, violet = send, amber = scheduled, blue = history. */
+.action--deposit .action__disc { background: rgba(45, 212, 160, 0.18); border: 1px solid rgba(45, 212, 160, 0.28); color: var(--success); }
+.action--deposit:hover .action__disc { background: rgba(45, 212, 160, 0.3); }
+.action--send .action__disc { background: rgba(126, 94, 255, 0.32); border: 1px solid rgba(126, 94, 255, 0.45); color: #d6cbff; }
+.action--send:hover .action__disc { background: rgba(126, 94, 255, 0.48); }
+.action--recurring .action__disc { background: rgba(217, 165, 71, 0.16); border: 1px solid rgba(217, 165, 71, 0.28); color: var(--warn); }
+.action--recurring:hover .action__disc { background: rgba(217, 165, 71, 0.28); }
+.action--activity .action__disc { background: rgba(106, 166, 245, 0.16); border: 1px solid rgba(106, 166, 245, 0.28); color: var(--info); }
+.action--activity:hover .action__disc { background: rgba(106, 166, 245, 0.28); }
 .action__label { font-size: 0.78rem; font-weight: 500; }
 
 /* Latest activity — the compact sheet under the hero. */
