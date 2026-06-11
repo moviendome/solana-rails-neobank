@@ -20,7 +20,7 @@ class ProvisionWalletJob < ApplicationJob
   def perform(user)
     return if user.sdp_wallet_id.present?
 
-    wallet = existing_wallet_for(user) || Sdp.client.create_wallet(label: label_for(user))
+    wallet = existing_wallet_for(user) || Sdp.client.create_wallet(label: label_for(user), provider: custody_provider)
     user.update!(sdp_wallet_id: wallet.id, wallet_address: wallet.public_key)
   end
 
@@ -32,5 +32,11 @@ class ProvisionWalletJob < ApplicationJob
 
   def label_for(user)
     "user-#{user.id}"
+  end
+
+  # Optional override for deployments whose default custody config can't
+  # create wallets (e.g. the local signer). Set SDP_CUSTODY_PROVIDER=privy.
+  def custody_provider
+    ENV["SDP_CUSTODY_PROVIDER"].presence
   end
 end

@@ -32,7 +32,18 @@ module Sdp
 
     # -- happy paths ----------------------------------------------------------
 
-    test "create_wallet posts to /v1/wallets and returns wallet id and public key" do
+    test "create_wallet includes provider in the body when given" do
+    stub = stub_request(:post, "#{BASE_URL}/v1/wallets")
+      .with(body: { label: "user-9", provider: "privy" }.to_json)
+      .to_return(status: 201, headers: { "Content-Type" => "application/json" },
+                 body: { data: { wallet: { walletId: "w9", publicKey: "PK9" } }, meta: {} }.to_json)
+
+    wallet = @client.create_wallet(label: "user-9", provider: "privy")
+    assert_equal "w9", wallet.id
+    assert_requested(stub)
+  end
+
+  test "create_wallet posts to /v1/wallets and returns wallet id and public key" do
       stub = stub_request(:post, "#{BASE_URL}/v1/wallets")
         .with(headers: { "Authorization" => "Bearer test-key", "Content-Type" => "application/json" })
         .to_return(

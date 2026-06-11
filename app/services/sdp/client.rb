@@ -43,8 +43,8 @@ module Sdp
 
     # POST /v1/wallets → Wallet(id:, public_key:, ...)
     # Wallet#id is SDP's walletId (the identifier the payments API expects).
-    def create_wallet(label: nil)
-      data = post("/v1/wallets", { label: label }.compact)
+    def create_wallet(label: nil, provider: nil)
+      data = post("/v1/wallets", { label: label, provider: provider }.compact)
       wallet_struct(data[:wallet] || data)
     end
 
