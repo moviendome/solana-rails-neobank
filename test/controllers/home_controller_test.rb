@@ -33,6 +33,9 @@ class HomeControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_match %r{<turbo-frame[^>]+id="balance"[^>]+src="[^"]*/balance"}, response.body
     assert_match 'data-controller="poll"', response.body
+    assert_match %r{<turbo-frame[^>]+id="latest-activity"[^>]+src="[^"]*/activity/latest"}, response.body
+    assert_match "Add money", response.body
+    assert_match "Recurring", response.body
     assert_match "7g4P…8xyz", response.body # truncated middle
     assert_match "Copy", response.body
     assert_no_match(/Setting up your account/, response.body)

@@ -1,0 +1,34 @@
+<%= turbo_frame_tag "latest-activity" do %>
+  <section class="latest-activity card">
+    <h2 class="latest-activity__title">Latest activity</h2>
+
+    <% if @entries.nil? %>
+      <p class="activity__unavailable">Activity is unavailable right now.</p>
+    <% elsif @entries.empty? %>
+      <p class="activity__empty">No activity yet — your money's first move will show up here.</p>
+    <% else %>
+      <ul class="activity__list">
+        <% @entries.each do |entry| %>
+          <li class="activity__row activity__row--<%= entry.status %>">
+            <%= render "shared/activity_icon", kind: activity_entry_kind(entry) %>
+            <span class="activity__body">
+              <span class="activity__label"><%= entry.label %></span>
+              <% if entry.status == "processing" %>
+                <span class="activity__status activity__status--pending">Pending…</span>
+              <% elsif entry.status == "failed" %>
+                <span class="activity__status activity__status--failed">Failed</span>
+              <% end %>
+            </span>
+            <span class="activity__amount activity__amount--<%= entry.direction %>">
+              <%= entry.direction == "inbound" ? "+" : "−" %><%= entry.amount %> SOL
+            </span>
+          </li>
+        <% end %>
+      </ul>
+    <% end %>
+
+    <p class="latest-activity__all">
+      <%= link_to "See all", activity_path, data: { turbo_frame: "_top" } %>
+    </p>
+  </section>
+<% end %>

@@ -11,15 +11,27 @@ class ActivityController < ApplicationController
   Entry = Struct.new(:label, :direction, :status, :amount, :signature, :created_at, keyword_init: true)
 
   def index
+    @entries = build_entries
+  end
+
+  # GET /activity/latest — the home screen's compact strip (lazy turbo-frame).
+  def latest
+    @entries = build_entries&.first(LATEST_COUNT)
+    render layout: false
+  end
+
+  LATEST_COUNT = 4
+
+  private
+
+  def build_entries
     rows = Sdp.client.list_transfers(wallet: Current.user.sdp_wallet_id)
     users = users_by_wallet_key(rows)
     recurring = recurring_executions_by_signature
-    @entries = rows.map { |row| entry_for(row, users, recurring) }
+    rows.map { |row| entry_for(row, users, recurring) }
   rescue Sdp::Error
-    @entries = nil # feed unavailable — render the honest empty state
+    nil # feed unavailable — render the honest empty state
   end
-
-  private
 
   def entry_for(row, users, recurring)
     Entry.new(

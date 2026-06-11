@@ -1,6 +1,4 @@
 <div class="home">
-  <h1 class="home__greeting">Hello, <%= Current.user.name.presence || Current.user.email_address %></h1>
-
   <% if Current.user.wallet_ready? %>
     <% @paused_recurring.each do |schedule| %>
       <div class="banner" role="alert">
@@ -11,42 +9,58 @@
       </div>
     <% end %>
 
-    <section class="card wallet">
-      <h2>Your wallet</h2>
-      <div class="wallet-card">
-        <p class="wallet-card__eyebrow">Lamport · Devnet</p>
-        <%# Balance lives on the card. Self-refreshing: the frame re-fetches
-            /balance every few seconds while the tab is visible; the eye
-            toggle's state persists across refreshes via localStorage. %>
-        <%= turbo_frame_tag "balance", src: balance_path,
-              data: { controller: "poll", poll_interval_value: 6000 } do %>
-          <p class="balance__amount balance__amount--loading">…</p>
+    <section class="hero">
+      <p class="hero__greeting">Hello, <%= Current.user.name.presence || Current.user.email_address %></p>
+
+      <%# Centered balance. Self-refreshing frame; the eye toggle's state
+          persists across refreshes via localStorage. %>
+      <%= turbo_frame_tag "balance", src: balance_path,
+            data: { controller: "poll", poll_interval_value: 6000 } do %>
+        <p class="balance__amount balance__amount--loading">…</p>
+      <% end %>
+
+      <%# The address pill stands where Revolut puts "Accounts". %>
+      <button type="button"
+              class="hero__address"
+              onclick="navigator.clipboard.writeText(this.dataset.address); this.querySelector('span').textContent = 'Copied!';"
+              data-address="<%= Current.user.wallet_address %>"
+              title="<%= Current.user.wallet_address %>">
+        <code><%= truncate_middle(Current.user.wallet_address) %></code>
+        <span class="hero__copy">Copy</span>
+      </button>
+
+      <nav class="action-grid" aria-label="Quick actions">
+        <%= link_to new_deposit_path, class: "action" do %>
+          <span class="action__disc"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></span>
+          <span class="action__label">Add money</span>
         <% end %>
-        <p class="wallet__address">
-          <code title="<%= Current.user.wallet_address %>"><%= truncate_middle(Current.user.wallet_address) %></code>
-          <button type="button"
-                  class="wallet__copy"
-                  onclick="navigator.clipboard.writeText(this.dataset.address); this.textContent = 'Copied!';"
-                  data-address="<%= Current.user.wallet_address %>">Copy</button>
-        </p>
-        <p class="wallet-card__meta">
-          <span class="wallet-card__holder"><%= Current.user.name.presence || Current.user.email_address %></span>
-          <span class="wallet-card__network">SOL</span>
-        </p>
-      </div>
-      <div class="actions-row">
-        <%= link_to "Send money", new_transfer_path, class: "btn balance__send-money" %>
-        <%= link_to "Add money", new_deposit_path, class: "btn btn--ghost balance__add-money" %>
-      </div>
-      <p class="wallet__hint">A real Solana devnet custody wallet, held for you by the bank.</p>
+        <%= link_to new_transfer_path, class: "action" do %>
+          <span class="action__disc"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="9 7 17 7 17 15"/></svg></span>
+          <span class="action__label">Send</span>
+        <% end %>
+        <%= link_to recurring_payments_path, class: "action" do %>
+          <span class="action__disc"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2.1l4 4-4 4"/><path d="M3 12.2v-2a4 4 0 0 1 4-4h12.8"/><path d="M7 21.9l-4-4 4-4"/><path d="M21 11.8v2a4 4 0 0 1-4 4H4.2"/></svg></span>
+          <span class="action__label">Recurring</span>
+        <% end %>
+        <%= link_to activity_path, class: "action" do %>
+          <span class="action__disc"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg></span>
+          <span class="action__label">Activity</span>
+        <% end %>
+      </nav>
     </section>
+
+    <%# Compact recent-transactions sheet, lazily loaded and self-refreshing. %>
+    <%= turbo_frame_tag "latest-activity", src: latest_activity_path,
+          data: { controller: "poll", poll_interval_value: 8000 } do %>
+      <section class="latest-activity card"><p class="activity__loading">…</p></section>
+    <% end %>
   <% else %>
     <%# Wallet provisioning runs in the background — re-visit until it lands.
         Turbo-safe: the Stimulus timer dies on navigation, unlike meta refresh. %>
     <section class="card setting-up" data-controller="refresh" data-refresh-interval-value="2000">
       <div class="spinner" aria-hidden="true"></div>
       <h2>Setting up your account…</h2>
-      <p>We're opening your wallet on Solana. This usually takes a few seconds.</p>
+      <p>Hello, <%= Current.user.name.presence || Current.user.email_address %> — we're opening your wallet on Solana. This usually takes a few seconds.</p>
     </section>
   <% end %>
 </div>

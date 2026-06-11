@@ -161,6 +161,31 @@ class ActivityControllerTest < ActionDispatch::IntegrationTest
     assert_match "Sent to Frida Friend", response.body
   end
 
+  test "latest renders at most four entries inside its frame with a See all link" do
+    rows = (1..6).map do |i|
+      { id: "tr_#{i}", direction: "outbound", status: "confirmed", amount: "0.1",
+        token: "SOL", source: WALLET_ID, destination: "ExternalAddr#{i}",
+        signature: "sig#{i}", createdAt: "2026-06-11T0#{i}:00:00Z" }
+    end
+    stub_transfer_list(rows)
+
+    get latest_activity_path
+
+    assert_response :success
+    assert_match %r{<turbo-frame id="latest-activity">}, response.body
+    assert_equal 4, response.body.scan(/activity__row /).size
+    assert_match "See all", response.body
+  end
+
+  test "latest renders the honest unavailable state when SDP is down" do
+    stub_request(:get, %r{/v1/payments/transfers}).to_raise(Errno::ECONNREFUSED)
+
+    get latest_activity_path
+
+    assert_response :success
+    assert_match "Activity is unavailable", response.body
+  end
+
   private
 
   def create_wallet_user(name, email, wallet_id, address)

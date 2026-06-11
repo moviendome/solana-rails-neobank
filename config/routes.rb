@@ -13,7 +13,8 @@ Rails.application.routes.draw do
       patch :resume
     end
   end
-  get "activity" => "activity#index", as: :activity
+  get "activity", to: "activity#index", as: :activity
+  get "activity/latest", to: "activity#latest", as: :latest_activity
 
   root "home#show"
   # Define your application routes per the DSL in https://guides.rubyonrails.org/routing.html
