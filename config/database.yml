@@ -20,6 +20,12 @@ development:
     <<: *default
     database: storage/development_queue.sqlite3
     migrations_paths: db/queue_migrate
+  # Dedicated cable database so Turbo Stream broadcasts from the separate
+  # bin/solana_monitor process reach Puma's Action Cable (see config/cable.yml).
+  cable:
+    <<: *default
+    database: storage/development_cable.sqlite3
+    migrations_paths: db/cable_migrate
 
 # Warning: The database defined as "test" will be erased and
 # re-generated from your development database when you run "rake".
