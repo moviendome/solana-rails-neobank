@@ -165,14 +165,44 @@ main.container { padding-top: 2rem; padding-bottom: 3rem; }
   border-top: 1px solid var(--line);
   color: var(--text-faint);
   font-size: 0.85rem;
-  padding: 1.1rem 0 2rem;
+  padding: 1.4rem 0 2rem;
 }
-.site-footer .container {
+.site-footer__top {
   display: flex;
   justify-content: space-between;
   gap: 1rem;
   flex-wrap: wrap;
+  padding-bottom: 1rem;
+  margin-bottom: 1rem;
+  border-bottom: 1px solid var(--line);
 }
+.site-footer__tagline { color: var(--text-soft); }
+.site-footer__credits {
+  display: flex;
+  gap: 0.75rem 2rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.footer-credit {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  color: var(--text-faint);
+  text-decoration: none;
+  transition: color 0.12s ease;
+}
+.footer-credit strong { color: var(--text-soft); font-weight: 600; transition: color 0.12s ease; }
+.footer-credit:hover { color: var(--text-soft); }
+.footer-credit:hover strong { color: var(--text); }
+.footer-credit__logo {
+  height: 18px;
+  width: auto;
+  display: block;
+  /* PNG/SVG marks sit quietly until hovered. */
+  opacity: 0.75;
+  transition: opacity 0.12s ease;
+}
+.footer-credit:hover .footer-credit__logo { opacity: 1; }
 
 /* --- flash ------------------------------------------------------------------ */
 
