@@ -47,11 +47,9 @@
       <p class="wallet__hint">A real Solana devnet custody wallet, held for you by the bank.</p>
     </section>
   <% else %>
-    <%# Wallet provisioning runs in the background — poll until it lands. %>
-    <% content_for :head do %>
-      <meta http-equiv="refresh" content="2">
-    <% end %>
-    <section class="card setting-up">
+    <%# Wallet provisioning runs in the background — re-visit until it lands.
+        Turbo-safe: the Stimulus timer dies on navigation, unlike meta refresh. %>
+    <section class="card setting-up" data-controller="refresh" data-refresh-interval-value="2000">
       <div class="spinner" aria-hidden="true"></div>
       <h2>Setting up your account…</h2>
       <p>We're opening your wallet on Solana. This usually takes a few seconds.</p>

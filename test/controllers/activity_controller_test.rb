@@ -81,7 +81,8 @@ class ActivityControllerTest < ActionDispatch::IntegrationTest
     get activity_path
 
     assert_response :success
-    assert_match(/http-equiv="refresh"/, response.body)
+    assert_match(/<turbo-frame[^>]+data-controller="poll"[^>]*>/, response.body)
+    assert_match(/<turbo-frame[^>]+id="activity"/, response.body)
   end
 
   test "empty feed shows the getting-started state" do

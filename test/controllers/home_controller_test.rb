@@ -21,7 +21,7 @@ class HomeControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_match "Leo Demo", response.body
     assert_match "Setting up your account", response.body
-    assert_match 'http-equiv="refresh"', response.body
+    assert_match 'data-controller="refresh"', response.body
     assert_no_match(/Balance unavailable/, response.body)
   end
 
