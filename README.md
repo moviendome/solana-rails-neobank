@@ -4,7 +4,7 @@
 
 A neighborhood neo-bank built on the [Solana Developer Platform](https://github.com/solana-foundation/solana-developer-platform) (SDP) in plain Rails 8 — **episode 1** of a build-in-public series. The name is the joke: lamports are SOL's smallest unit, and this bank runs on them.
 
-This is the consumer side of SDP that nothing else demos: not the platform itself, but a builder **shipping a product on its public API**. Sign up and a real Solana custody wallet is provisioned for you. Deposit devnet SOL, send money to other users with on-chain proof, and set up recurring payments that fire real transfers on a schedule. Every balance is a real on-chain balance — no internal ledger, nothing mocked that claims to be real.
+This is the consumer side of SDP that nothing else demos: not the platform itself, but a builder **shipping a product on its public API**. Sign up and a real Solana custody wallet is provisioned for you. Deposit devnet SOL, send money to other users with on-chain proof, and set up recurring payments that fire real transfers on a schedule. Every balance is a real on-chain balance — no internal ledger, nothing mocked that claims to be real. Screens update live without polling — a watcher process treats the chain as a doorbell and re-fetches from SDP ([architecture](docs/architecture.md)).
 
 ## The arc
 
