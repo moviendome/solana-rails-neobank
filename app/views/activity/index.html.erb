@@ -1,13 +1,12 @@
 <div class="activity">
   <h1>Activity</h1>
 
-  <%# Recipient-side rows lag a few seconds behind a send — the frame re-fetches
-      itself while the tab is visible, so incoming money appears without a
-      manual reload. Stimulus disconnects the timer on navigation (a meta
-      refresh here would survive Turbo page swaps and yank users back to
-      /activity from other screens). %>
-  <%= turbo_frame_tag "activity",
-        data: { controller: "poll", poll_interval_value: 5000, poll_url_value: activity_path } do %>
+  <%# Incoming money appears without a reload: the page subscribes to the
+      per-wallet stream and bin/solana_monitor broadcasts a fresh feed when
+      the chain changes. No polling. %>
+  <%= turbo_stream_from Current.user.realtime_stream %>
+
+  <%= turbo_frame_tag "activity" do %>
     <%= render "activity/feed", entries: @entries %>
   <% end %>
 

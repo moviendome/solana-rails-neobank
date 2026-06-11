@@ -25,14 +25,16 @@ class HomeControllerTest < ActionDispatch::IntegrationTest
     assert_no_match(/Balance unavailable/, response.body)
   end
 
-  test "signed-in user with a wallet sees the self-refreshing balance frame and truncated address" do
+  test "signed-in user with a wallet sees the live balance frame and truncated address" do
     sign_in_as create_user(wallet: true)
 
     get root_path
 
     assert_response :success
     assert_match %r{<turbo-frame[^>]+id="balance"[^>]+src="[^"]*/balance"}, response.body
-    assert_match 'data-controller="poll"', response.body
+    # Live updates ride the per-wallet Turbo Stream — no poll timers anywhere.
+    assert_match "turbo-cable-stream-source", response.body
+    assert_no_match(/data-controller="poll"/, response.body)
     assert_match %r{<turbo-frame[^>]+id="latest-activity"[^>]+src="[^"]*/activity/latest"}, response.body
     assert_match "Add money", response.body
     assert_match "Recurring", response.body

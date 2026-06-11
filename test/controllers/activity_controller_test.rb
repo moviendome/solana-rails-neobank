@@ -75,13 +75,14 @@ class ActivityControllerTest < ActionDispatch::IntegrationTest
     assert_no_match(/Received from/, response.body)
   end
 
-  test "feed auto-refreshes briefly to absorb recipient-side lag" do
+  test "feed subscribes to the wallet stream instead of polling" do
     stub_transfer_list([])
 
     get activity_path
 
     assert_response :success
-    assert_match(/<turbo-frame[^>]+data-controller="poll"[^>]*>/, response.body)
+    assert_match "turbo-cable-stream-source", response.body
+    assert_no_match(/data-controller="poll"/, response.body)
     assert_match(/<turbo-frame[^>]+id="activity"/, response.body)
   end
 

@@ -9,13 +9,17 @@
       </div>
     <% end %>
 
+    <%# Live updates ride the per-wallet Turbo Stream: bin/solana_monitor
+        broadcasts balance + activity when the chain actually changes.
+        No polling — frames below load once and then update via cable. %>
+    <%= turbo_stream_from Current.user.realtime_stream %>
+
     <section class="hero">
       <p class="hero__greeting">Hello, <%= Current.user.name.presence || Current.user.email_address %></p>
 
-      <%# Centered balance. Self-refreshing frame; the eye toggle's state
-          persists across refreshes via localStorage. %>
-      <%= turbo_frame_tag "balance", src: balance_path,
-            data: { controller: "poll", poll_interval_value: 6000 } do %>
+      <%# Centered balance; the eye toggle's state persists across
+          broadcast updates via localStorage. %>
+      <%= turbo_frame_tag "balance", src: balance_path do %>
         <p class="balance__amount balance__amount--loading">…</p>
       <% end %>
 
@@ -49,9 +53,9 @@
       </nav>
     </section>
 
-    <%# Compact recent-transactions sheet, lazily loaded and self-refreshing. %>
-    <%= turbo_frame_tag "latest-activity", src: latest_activity_path,
-          data: { controller: "poll", poll_interval_value: 8000 } do %>
+    <%# Compact recent-transactions sheet — lazily loaded, then kept live
+        by the wallet stream broadcasts. %>
+    <%= turbo_frame_tag "latest-activity", src: latest_activity_path do %>
       <section class="latest-activity card"><p class="activity__loading">…</p></section>
     <% end %>
   <% else %>
