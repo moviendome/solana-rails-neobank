@@ -32,6 +32,25 @@ class RegistrationsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "signup with an already-taken email re-renders with errors and provisions nothing" do
+    User.create!(name: "First Ana", email_address: "ana@example.com", password: "secret123")
+
+    assert_no_difference("User.count") do
+      assert_enqueued_jobs 0, only: ProvisionWalletJob do
+        post registration_path, params: {
+          user: {
+            name: "Second Ana",
+            email_address: "ana@example.com",
+            password: "secret123",
+            password_confirmation: "secret123"
+          }
+        }
+      end
+    end
+    assert_response :unprocessable_entity
+    assert_match(/already been taken/i, response.body)
+  end
+
   test "signup with mismatched passwords re-renders with errors" do
     assert_no_difference("User.count") do
       post registration_path, params: {
