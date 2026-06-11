@@ -11,7 +11,9 @@
       </button>
       <p class="deposit__hint">The devnet faucet rate-limited us. Give it a minute and try again.</p>
     <% else %>
-      <%= button_to "Add #{Sdp::Sol.format(DepositsController::DEPOSIT_SOL)} SOL", deposit_path, class: "btn deposit__button" %>
+      <%= button_to "Add #{Sdp::Sol.format(DepositsController::DEPOSIT_SOL)} SOL", deposit_path,
+            class: "btn deposit__button",
+            form: { data: { turbo_submits_with: "Adding…" } } %>
       <p class="deposit__hint">Free devnet SOL — this is a demo bank, not a real one.</p>
     <% end %>
   </section>

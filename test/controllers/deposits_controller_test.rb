@@ -72,9 +72,9 @@ class DepositsControllerTest < ActionDispatch::IntegrationTest
 
   # -- faucet timeout: outcome unknown — never fall through to treasury -------
 
-  test "faucet timeout skips the treasury and shows the soft-success copy" do
+  test "faucet read-timeout skips the treasury and shows the soft-success copy" do
     ENV["TREASURY_WALLET_ID"] = TREASURY
-    stub_request(:post, FAUCET_URL).to_timeout
+    stub_request(:post, FAUCET_URL).to_raise(Net::ReadTimeout)
     stub_balances_sequence("1") # pre-deposit read only
 
     post deposit_path
@@ -88,10 +88,10 @@ class DepositsControllerTest < ActionDispatch::IntegrationTest
 
   # -- treasury timeout: outcome unknown — soft success, not failure ----------
 
-  test "treasury timeout after a faucet 429 shows the soft-success copy, not the failure alert" do
+  test "treasury read-timeout after a faucet 429 shows the soft-success copy, not the failure alert" do
     ENV["TREASURY_WALLET_ID"] = TREASURY
     stub_faucet_429
-    stub_request(:post, "#{SDP_URL}/v1/payments/transfers").to_timeout
+    stub_request(:post, "#{SDP_URL}/v1/payments/transfers").to_raise(Net::ReadTimeout)
     stub_balances_sequence("1")
 
     post deposit_path
@@ -157,8 +157,41 @@ class DepositsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to root_path
     assert_equal "Deposit sent — your balance may take a moment to update.", flash[:notice]
     assert_nil flash[:alert]
-    # pre-deposit read + 5 polls
-    assert_requested :get, "#{SDP_URL}/v1/payments/wallets/#{WALLET_ID}/balances", times: 6
+    # pre-deposit read + 3 quick polls
+    assert_requested :get, "#{SDP_URL}/v1/payments/wallets/#{WALLET_ID}/balances", times: 4
+  end
+
+  # -- faucet connect-failure: definitely unsent — fallback runs --------------
+
+  test "faucet connect-timeout falls through to the treasury — the airdrop was never requested" do
+    ENV["TREASURY_WALLET_ID"] = TREASURY
+    stub_request(:post, FAUCET_URL).to_timeout # Net::OpenTimeout: never sent
+    stub_treasury_transfer_success
+    stub_balances_sequence("1", "2")
+
+    post deposit_path
+
+    assert_redirected_to root_path
+    assert_equal "Money added — 0.1 SOL is in your account.", flash[:notice]
+    assert_requested :post, "#{SDP_URL}/v1/payments/transfers", times: 1
+  end
+
+  # -- cooldown is enforced server-side, not just on the disabled button ------
+
+  test "a direct POST during the faucet cooldown is refused without any funding call" do
+    ENV["TREASURY_WALLET_ID"] = TREASURY
+    stub_faucet_429
+    stub_treasury_transfer_success
+    stub_balances_sequence("1", "2")
+    post deposit_path # the 429 sets the cooldown (treasury covered this one)
+
+    post deposit_path # second POST lands inside the cooldown window
+
+    assert_redirected_to new_deposit_path
+    assert_match(/short break/i, flash[:alert])
+    # Exactly one funding call each from the FIRST deposit — none from the second.
+    assert_requested :post, FAUCET_URL, times: 1
+    assert_requested :post, "#{SDP_URL}/v1/payments/transfers", times: 1
   end
 
   # -- scenario 6: cooldown UI ------------------------------------------------

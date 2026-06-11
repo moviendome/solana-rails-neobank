@@ -20,8 +20,9 @@ module Sdp
     # The wallet's SOL balance as a BigDecimal, or nil when unknown —
     # SDP unreachable, or the SOL row missing entirely (upstream swallows
     # RPC fetch failures). nil must never be treated as zero.
-    def read_balance(wallet_id)
-      balances = Sdp.client.balances(wallet_id)
+    # Pass a custom client for non-default timeouts (deposit quick-polls).
+    def read_balance(wallet_id, client: Sdp.client)
+      balances = client.balances(wallet_id)
       sol = balances.find { |b| b[:token] == "SOL" }
       return nil if sol.nil? || sol[:ui_amount].nil?
 

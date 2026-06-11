@@ -25,10 +25,12 @@ class DepositsController < ApplicationController
   DEPOSIT_LAMPORTS = 100_000_000 # 0.1 SOL
   FAUCET_COOLDOWN_SECONDS = 60
 
-  # Polling stays under ~5s total: first read is immediate, then up to four
-  # more reads with a short sleep in between. Tests set poll_interval to 0
-  # so polling scenarios never sleep.
-  POLL_ATTEMPTS = 5
+  # Polling stays bounded: balance reads run through a short-timeout client
+  # (POLL_TIMEOUT) so a degraded SDP can't pin this Puma thread for the full
+  # default read timeout per attempt. Tests set poll_interval to 0 so
+  # polling scenarios never sleep.
+  POLL_ATTEMPTS = 3
+  POLL_TIMEOUT = 2 # seconds, open and read
   cattr_accessor :poll_interval, default: 0.9
 
   def new
@@ -36,7 +38,15 @@ class DepositsController < ApplicationController
   end
 
   def create
-    pre_deposit_sol = read_sol_balance
+    # The cooldown is enforced here, not just on the disabled button — a
+    # direct POST during cooldown must not fall through to the treasury
+    # (that path would silently drain it once the faucet rate-limits).
+    if faucet_cooldown_remaining
+      return redirect_to new_deposit_path,
+        alert: "The faucet needs a short break — try again in a few seconds."
+    end
+
+    pre_deposit_sol = quick_read_sol_balance
 
     outcome = fund_via_faucet
     outcome = fund_via_treasury if outcome == :failed
@@ -110,20 +120,26 @@ class DepositsController < ApplicationController
 
   # True once a balance read exceeds the pre-deposit amount (or any balance
   # appears when the pre-deposit read failed). False means "not visible yet",
-  # never "the deposit failed" — devnet commitment lag is normal.
+  # never "the deposit failed" — devnet commitment lag is normal, and the
+  # realtime broadcaster delivers the update once the chain confirms.
   def balance_increased?(pre_deposit_sol)
     POLL_ATTEMPTS.times do |attempt|
       sleep(poll_interval) if attempt.positive?
-      sol = read_sol_balance
+      sol = quick_read_sol_balance
       next if sol.nil?
       return true if pre_deposit_sol.nil? || sol > pre_deposit_sol
     end
     false
   end
 
-  # SOL balance as BigDecimal, or nil when unknown (see Sdp::Sol).
-  def read_sol_balance
-    Sdp::Sol.read_balance(Current.user.sdp_wallet_id)
+  # Balance read with short timeouts: in-request polling must stay snappy
+  # even when SDP is degraded (the default client would block ~24s per read).
+  def quick_read_sol_balance
+    Sdp::Sol.read_balance(Current.user.sdp_wallet_id, client: quick_client)
+  end
+
+  def quick_client
+    @quick_client ||= Sdp::Client.new(open_timeout: POLL_TIMEOUT, read_timeout: POLL_TIMEOUT)
   end
 
   # --- faucet cooldown -----------------------------------------------------
