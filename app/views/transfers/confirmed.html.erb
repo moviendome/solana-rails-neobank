@@ -1,3 +1,8 @@
+<%# A receipt is a one-shot snapshot — never let Turbo's cache resurface it. %>
+<% content_for :head do %>
+  <meta name="turbo-cache-control" content="no-store">
+<% end %>
+
 <div class="transfer transfer--confirmed">
   <section class="card result-card result-card--confirmed">
     <div class="receipt-check" aria-hidden="true">

@@ -8,8 +8,7 @@ This is the consumer side of SDP that nothing else demos: not the platform itsel
 
 ## The arc
 
-> ![The 3-minute arc: signup → wallet → deposit → send with explorer proof → recurring rent firing on schedule](docs/images/demo-arc.png)
-> *(screenshot placeholder — recorded arc lands with episode 1)*
+> *(screenshot placeholder — the recorded arc lands with episode 1: signup → wallet → deposit → send with explorer proof → recurring rent firing on schedule)*
 
 1. **Signup** — a Rails user is created and a custody wallet is provisioned in the background ("Setting up your account…" → balance card).
 2. **Deposit** — devnet faucet first; a pre-funded treasury wallet silently covers faucet rate limits.
@@ -54,6 +53,7 @@ bin/setup --skip-server
 
 export SDP_API_BASE_URL=http://127.0.0.1:8787   # default — only set it if yours differs
 export SDP_API_KEY=sk_test_...                   # the seeded local api_admin key
+export SDP_CUSTODY_PROVIDER=privy                # wallet-per-user needs a managed provider (see below)
 
 bin/demo-setup        # demo users Ana + Leo, treasury wallet, faucet funding (idempotent)
 export TREASURY_WALLET_ID=...                    # printed by bin/demo-setup — deposit fallback

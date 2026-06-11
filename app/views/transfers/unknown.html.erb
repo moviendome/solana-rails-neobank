@@ -1,3 +1,8 @@
+<%# A receipt is a one-shot snapshot — never let Turbo's cache resurface it. %>
+<% content_for :head do %>
+  <meta name="turbo-cache-control" content="no-store">
+<% end %>
+
 <div class="transfer transfer--unknown">
   <section class="card result-card result-card--pending">
     <span class="result-card__icon" aria-hidden="true">?</span>
@@ -15,7 +20,7 @@
     </p>
 
     <p class="actions-row" style="justify-content: center;">
-      <%= link_to "Try again", new_transfer_path(recipient_id: @recipient.id, amount: @amount), class: "btn transfer__retry" %>
+      <%= link_to "Try again", new_transfer_path(recipient_id: @recipient.id, amount: @amount), class: "btn" %>
     </p>
   </section>
 </div>

@@ -36,3 +36,4 @@
 
 # Demo treasury wallet id/address written by bin/demo-setup.
 /.demo-treasury
+*.tmp

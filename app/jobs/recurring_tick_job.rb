@@ -72,9 +72,15 @@ class RecurringTickJob < ApplicationJob
     record_success(schedule, execution, transfer)
   rescue Sdp::Error => e
     # EVERY SDP error (429, 400, auth, …) must mark the execution failed and
-    # advance next_run_at — anything that escapes here leaves the period
-    # claimed-but-pending forever and wedges the schedule.
+    # advance next_run_at — anything that escapes here burns this period's
+    # claim silently (the schedule self-heals at the next period boundary,
+    # but the skipped period would be invisible).
     record_failure(schedule, execution, e.message)
+  rescue => e
+    # Non-SDP failures (DB hiccup, concurrent delete): count the failure so
+    # it's visible, then re-raise so Solid Queue records the failed job.
+    record_failure(schedule, execution, "Unexpected error: #{e.class}") rescue nil
+    raise
   end
 
   # Both outcome writers reload the schedule first: a cancel/pause that
