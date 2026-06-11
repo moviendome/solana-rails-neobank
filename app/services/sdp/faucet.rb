@@ -66,7 +66,12 @@ module Sdp
       ) { |http| http.request(request) }
 
       handle(response)
-    rescue Net::OpenTimeout, Net::ReadTimeout => e
+    rescue Net::OpenTimeout => e
+      # Connection never opened — the airdrop request was definitely not
+      # sent. Unavailable (not TimedOut) so the treasury fallback may run
+      # without any double-funding risk.
+      raise Unavailable, "Faucet unreachable (connect timeout): #{e.message}"
+    rescue Net::ReadTimeout => e
       raise TimedOut, "Faucet timed out: #{e.message}"
     rescue Errno::ECONNREFUSED, Errno::ECONNRESET, Errno::EHOSTUNREACH, SocketError, EOFError => e
       raise Unavailable, "Faucet unreachable: #{e.message}"

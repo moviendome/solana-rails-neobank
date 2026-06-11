@@ -136,8 +136,8 @@ module Sdp
       assert_equal 401, error.http_status
     end
 
-    test "list_wallets is a GET — it retries once on timeout then raises Sdp::Timeout" do
-      stub = stub_request(:get, "#{BASE_URL}/v1/wallets").to_timeout
+    test "list_wallets is a GET — it retries once on read-timeout then raises Sdp::Timeout" do
+      stub = stub_request(:get, "#{BASE_URL}/v1/wallets").to_raise(Net::ReadTimeout)
 
       assert_raises(Sdp::Timeout) { @client.list_wallets }
       assert_requested(stub, times: 2)
@@ -387,11 +387,19 @@ module Sdp
 
     # -- retry policy ---------------------------------------------------------
 
-    test "GET timeout retries once then raises Sdp::Timeout (exactly 2 attempts)" do
-      stub = stub_request(:get, balances_url).to_timeout
+    test "GET read-timeout retries once then raises Sdp::Timeout (exactly 2 attempts)" do
+      stub = stub_request(:get, balances_url).to_raise(Net::ReadTimeout)
 
       assert_raises(Sdp::Timeout) { @client.balances("wal_123") }
       assert_requested(stub, times: 2)
+    end
+
+    test "connect-timeout raises Sdp::Unavailable — the request was never sent" do
+      # WebMock's to_timeout raises Net::OpenTimeout: connection never opened.
+      stub = stub_request(:get, balances_url).to_timeout
+
+      assert_raises(Sdp::Unavailable) { @client.balances("wal_123") }
+      assert_requested(stub, times: 2) # GETs retry Unavailable once too
     end
 
     test "GET succeeds on the retry after a single timeout" do
@@ -417,8 +425,8 @@ module Sdp
       assert_requested(stub, times: 2)
     end
 
-    test "POST transfer timeout raises Sdp::Timeout immediately with exactly 1 attempt" do
-      stub = stub_request(:post, "#{BASE_URL}/v1/payments/transfers").to_timeout
+    test "POST transfer read-timeout raises Sdp::Timeout immediately with exactly 1 attempt" do
+      stub = stub_request(:post, "#{BASE_URL}/v1/payments/transfers").to_raise(Net::ReadTimeout)
 
       assert_raises(Sdp::Timeout) do
         @client.create_transfer(source: "wal_a", destination: "wal_b", amount: "1")
@@ -426,8 +434,17 @@ module Sdp
       assert_requested(stub, times: 1)
     end
 
-    test "POST wallet creation never retries on timeout either" do
-      stub = stub_request(:post, "#{BASE_URL}/v1/wallets").to_timeout
+    test "POST transfer connect-timeout raises Sdp::Unavailable with exactly 1 attempt — never sent, never retried" do
+      stub = stub_request(:post, "#{BASE_URL}/v1/payments/transfers").to_timeout
+
+      assert_raises(Sdp::Unavailable) do
+        @client.create_transfer(source: "wal_a", destination: "wal_b", amount: "1")
+      end
+      assert_requested(stub, times: 1)
+    end
+
+    test "POST wallet creation never retries on read-timeout either" do
+      stub = stub_request(:post, "#{BASE_URL}/v1/wallets").to_raise(Net::ReadTimeout)
 
       assert_raises(Sdp::Timeout) { @client.create_wallet }
       assert_requested(stub, times: 1)

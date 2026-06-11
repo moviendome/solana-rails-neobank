@@ -130,7 +130,12 @@ module Sdp
       ) { |http| http.request(request) }
 
       handle(response)
-    rescue Net::OpenTimeout, Net::ReadTimeout => e
+    rescue Net::OpenTimeout => e
+      # The TCP connection never opened — the request was definitely not
+      # sent, so this is "unreachable" (safe to retry/fall back), never the
+      # unknown-outcome Timeout that triggers transfer reconciliation.
+      raise Sdp::Unavailable.new("SDP unreachable (connect timeout): #{e.message}", http_status: nil)
+    rescue Net::ReadTimeout => e
       raise Sdp::Timeout.new("SDP request timed out: #{e.message}", http_status: nil)
     rescue Errno::ECONNREFUSED, Errno::ECONNRESET, Errno::EHOSTUNREACH, SocketError, EOFError => e
       raise Sdp::Unavailable.new("SDP unreachable: #{e.message}", http_status: nil)

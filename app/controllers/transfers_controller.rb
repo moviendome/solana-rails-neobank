@@ -14,17 +14,14 @@ require "bigdecimal"
 #      A concurrent second submit is rejected without touching SDP at all.
 #   3. Pre-flight: amount + Sdp::Sol.fee_buffer must fit in the live balance, else an
 #      inline error — the transfer endpoint is never called.
-#   4. create_transfer is synchronous and NEVER retried. On Sdp::Timeout the
-#      outcome is unknown: reconcile via list_transfers (match destination +
-#      amount on a recent row) before telling the user anything, and only
-#      release the lock after reconciliation completes (ensure).
+#   4. create_transfer is synchronous and NEVER retried. Every manual send
+#      carries a unique client-generated memo; on Sdp::Timeout the outcome is
+#      unknown and we reconcile by looking for that exact memo in
+#      list_transfers — positive identification, so a concurrent recurring
+#      transfer (same recipient, same amount) can never be claimed as this
+#      send. The lock is released only after reconciliation (ensure).
 class TransfersController < ApplicationController
   before_action :require_ready_wallet
-
-  # When reconciling after a timeout, a listed transfer only counts as "ours"
-  # if it was created at/after our attempt started — minus this allowance for
-  # clock skew between the app and SDP.
-  RECONCILE_CLOCK_SKEW = 30.seconds
 
   def new
     load_form
@@ -103,25 +100,30 @@ class TransfersController < ApplicationController
     end
 
     @amount = Sdp::Sol.format(amount)
-    attempt_started_at = Time.current
+    attempt_memo = "lamport-#{SecureRandom.hex(10)}"
     transfer = Sdp.client.create_transfer(
       source: Current.user.sdp_wallet_id,
       destination: recipient.wallet_address,
-      amount: @amount
+      amount: @amount,
+      memo: attempt_memo
     )
     redirect_to_receipt(:confirmed, recipient: recipient, amount: @amount, signature: transfer.signature)
   rescue Sdp::Timeout
-    reconcile_after_timeout(recipient, amount, attempt_started_at)
+    reconcile_after_timeout(recipient, amount, attempt_memo)
   rescue Sdp::TransactionFailed => e
     render_form_again(error: "The transfer failed on-chain — no money moved. (#{e.message}) You can try again.")
   rescue Sdp::Unavailable
     render_form_again(error: "We couldn't reach the payments service — no money moved. Try again in a moment.")
+  rescue Sdp::Error => e
+    # Everything else SDP raises here (rate limit, validation, auth) is a
+    # pre-execution rejection — the transfer was never submitted.
+    render_form_again(error: "The payments service rejected this transfer — no money moved. (#{e.message}) You can try again.")
   end
 
   # The create call timed out: the outcome is UNKNOWN and we must not retry
-  # blindly (no idempotency key upstream). Look for our transfer in the list.
-  def reconcile_after_timeout(recipient, amount, attempt_started_at)
-    match = find_recent_matching_transfer(recipient, amount, attempt_started_at)
+  # blindly (no idempotency key upstream). Look for our memo in the list.
+  def reconcile_after_timeout(recipient, amount, attempt_memo)
+    match = find_transfer_by_memo(attempt_memo)
 
     formatted = Sdp::Sol.format(amount)
     case match&.dig(:status)
@@ -147,50 +149,15 @@ class TransfersController < ApplicationController
     redirect_to receipt_transfers_path, status: :see_other
   end
 
-  def find_recent_matching_transfer(recipient, amount, attempt_started_at)
+  # The memo positively identifies our attempt: no recipient/amount/time
+  # heuristics, so a concurrent recurring transfer or an earlier identical
+  # send can never be mistaken for this one. No match (or a failed read)
+  # means genuinely unknown — the user decides from the receipt page.
+  def find_transfer_by_memo(attempt_memo)
     rows = Sdp.client.list_transfers(wallet: Current.user.sdp_wallet_id)
-    recurring_signatures = own_recurring_signatures
-    rows.find { |row| matches_our_send?(row, recipient, amount, attempt_started_at, recurring_signatures) }
+    rows.find { |row| row[:memo] == attempt_memo && %w[processing confirmed finalized].include?(row[:status]) }
   rescue Sdp::Error
-    nil # reconcile read failed too — treat as "nothing found", user decides
-  end
-
-  def matches_our_send?(row, recipient, amount, attempt_started_at, recurring_signatures)
-    return false unless %w[processing confirmed finalized].include?(row[:status])
-    return false unless [ recipient.wallet_address, recipient.sdp_wallet_id ].include?(row[:destination])
-    return false unless same_amount?(row[:amount], amount)
-    # A row fired by one of our recurring schedules can look identical —
-    # never claim it as this manual send.
-    return false if row[:signature].present? && recurring_signatures.include?(row[:signature])
-
-    created_during_attempt?(row[:created_at], attempt_started_at)
-  end
-
-  def same_amount?(listed, amount)
-    BigDecimal(listed.to_s) == amount
-  rescue ArgumentError, TypeError
-    false
-  end
-
-  # Only rows created at/after our attempt (minus clock-skew allowance) can
-  # be ours. Rows without a parseable timestamp are dropped — an old row
-  # must never masquerade as this send.
-  def created_during_attempt?(created_at, attempt_started_at)
-    return false if created_at.blank?
-
-    timestamp = Time.zone.parse(created_at.to_s)
-    timestamp.present? && timestamp >= attempt_started_at - RECONCILE_CLOCK_SKEW
-  rescue ArgumentError
-    false
-  end
-
-  # Signatures of the current user's recurring executions — one query.
-  def own_recurring_signatures
-    RecurringExecution
-      .joins(:recurring_payment)
-      .where(recurring_payments: { user_id: Current.user.id })
-      .where.not(signature: nil)
-      .pluck(:signature)
+    nil
   end
 
   # --- form plumbing --------------------------------------------------------
@@ -210,23 +177,11 @@ class TransfersController < ApplicationController
     render :new, status: :unprocessable_entity
   end
 
-  # Everyone you can pay: other users whose custody wallet is provisioned.
-  def recipients
-    User.wallet_ready.where.not(id: Current.user.id).order(:name)
-  end
-
   def parse_amount(raw)
     return nil if raw.blank?
 
     BigDecimal(raw.to_s)
   rescue ArgumentError
     nil
-  end
-
-  # SOL balance as a BigDecimal, or nil when unknown (Sdp::Sol returns nil
-  # on unreachable SDP / missing SOL row; never read as 0). Kept numeric for
-  # math — views format it with Sdp::Sol.format.
-  def read_sol_balance
-    Sdp::Sol.read_balance(Current.user.sdp_wallet_id)
   end
 end

@@ -143,12 +143,16 @@ class TransfersControllerTest < ActionDispatch::IntegrationTest
     assert_match "Money sent", response.body
   end
 
-  # -- scenario 7: timeout → reconcile -------------------------------------------
+  # -- scenario 7: timeout → reconcile (memo-based) --------------------------------
+  #
+  # Every manual send carries a unique memo; reconcile matches ONLY that memo.
+  # Read-timeout (request sent, no response) is the unknown-outcome path —
+  # connect-timeout is not (see the unreachable test below).
 
-  test "timeout with a matching processing row shows pending copy and never re-creates" do
+  test "timeout with our memo on a processing row shows pending copy and never re-creates" do
     stub_balance("5")
-    stub_transfer_timeout
-    stub_transfer_list([ outbound_row(status: "processing", signature: nil) ])
+    stub_transfer_read_timeout
+    stub_transfer_list_echoing_memo(status: "processing", signature: nil)
 
     post transfers_path, params: { recipient_id: @recipient.id, amount: "1" }
 
@@ -162,10 +166,10 @@ class TransfersControllerTest < ActionDispatch::IntegrationTest
     assert_requested :post, "#{SDP_URL}/v1/payments/transfers", times: 1
   end
 
-  test "timeout with a matching confirmed row shows success with the explorer link" do
+  test "timeout with our memo on a confirmed row shows success with the explorer link" do
     stub_balance("5")
-    stub_transfer_timeout
-    stub_transfer_list([ outbound_row(status: "confirmed", signature: "5sigReconciled222") ])
+    stub_transfer_read_timeout
+    stub_transfer_list_echoing_memo(status: "confirmed", signature: "5sigReconciled222")
 
     post transfers_path, params: { recipient_id: @recipient.id, amount: "1" }
 
@@ -179,7 +183,7 @@ class TransfersControllerTest < ActionDispatch::IntegrationTest
 
   test "timeout with no matching row allows a retry with a warning" do
     stub_balance("5")
-    stub_transfer_timeout
+    stub_transfer_read_timeout
     stub_transfer_list([]) # nothing landed
 
     post transfers_path, params: { recipient_id: @recipient.id, amount: "1" }
@@ -193,53 +197,23 @@ class TransfersControllerTest < ActionDispatch::IntegrationTest
     assert_requested :post, "#{SDP_URL}/v1/payments/transfers", times: 1
   end
 
-  test "timeout reconcile ignores a matching row created before the attempt started" do
-    stub_balance("5")
-    stub_transfer_timeout
-    # Same destination/amount/status, but it predates this attempt — an
-    # earlier send must never be claimed as this one.
-    stub_transfer_list([
-      outbound_row(status: "confirmed", signature: "5sigOldSend888", created_at: 5.minutes.ago.iso8601)
-    ])
-
-    post transfers_path, params: { recipient_id: @recipient.id, amount: "1" }
-
-    assert_redirected_to receipt_transfers_path
-    follow_redirect!
-    assert_response :success
-    assert_match "We can't confirm yet", response.body
-    assert_match "safe to try again", response.body
-    assert_no_match(/5sigOldSend888/, response.body)
-  end
-
-  test "timeout reconcile ignores a row with a blank or unparseable created_at" do
-    stub_balance("5")
-    stub_transfer_timeout
-    stub_transfer_list([
-      outbound_row(status: "confirmed", signature: "5sigNoStamp", created_at: nil),
-      outbound_row(status: "confirmed", signature: "5sigBadStamp", created_at: "not-a-timestamp")
-    ])
-
-    post transfers_path, params: { recipient_id: @recipient.id, amount: "1" }
-
-    assert_redirected_to receipt_transfers_path
-    follow_redirect!
-    assert_response :success
-    assert_match "safe to try again", response.body
-  end
-
-  test "timeout reconcile ignores a row whose signature belongs to one of my recurring executions" do
+  test "timeout reconcile never claims a memo-less row — even an identical concurrent recurring transfer" do
+    # The dangerous shape: a recurring schedule to the SAME recipient for the
+    # SAME amount fires while our manual send times out. Its row has no (or a
+    # different) memo, so it must never be claimed as this send — claiming it
+    # would mask a double payment behind a confident receipt.
     schedule = RecurringPayment.create!(
       user: @user, recipient: @recipient, amount: "1", interval_seconds: 3600
     )
     schedule.executions.create!(
-      period_index: 0, status: "confirmed", signature: "5sigRecurring999", executed_at: Time.current
+      period_index: 0, status: "pending", executed_at: nil
     )
 
     stub_balance("5")
-    stub_transfer_timeout
+    stub_transfer_read_timeout
     stub_transfer_list([
-      outbound_row(status: "confirmed", signature: "5sigRecurring999")
+      outbound_row(status: "confirmed", signature: "5sigRecurring999", memo: nil),
+      outbound_row(status: "confirmed", signature: "5sigOldSend888", memo: "lamport-aaaaaaaaaaaaaaaaaaaa")
     ])
 
     post transfers_path, params: { recipient_id: @recipient.id, amount: "1" }
@@ -248,24 +222,54 @@ class TransfersControllerTest < ActionDispatch::IntegrationTest
     follow_redirect!
     assert_response :success
     assert_match "We can't confirm yet", response.body
-    assert_match "safe to try again", response.body
     assert_no_match(/5sigRecurring999/, response.body)
+    assert_no_match(/5sigOldSend888/, response.body)
   end
 
-  test "timeout reconcile ignores rows for a different destination or amount" do
+  # -- scenario 7b: failures that are NOT unknown-outcome --------------------------
+
+  test "connect-failure on the transfer POST renders the inline error — no reconcile, no money moved" do
     stub_balance("5")
-    stub_transfer_timeout
-    stub_transfer_list([
-      outbound_row(status: "confirmed", signature: "5sigOther", destination: "SomeOtherAddress333"),
-      outbound_row(status: "confirmed", signature: "5sigWrongAmount", amount: "9")
-    ])
+    # WebMock's to_timeout raises Net::OpenTimeout: the connection never
+    # opened, the transfer was definitely not sent → Unavailable, not the
+    # reconcile path.
+    stub_request(:post, "#{SDP_URL}/v1/payments/transfers").to_timeout
 
     post transfers_path, params: { recipient_id: @recipient.id, amount: "1" }
 
-    assert_redirected_to receipt_transfers_path
-    follow_redirect!
-    assert_response :success
-    assert_match "safe to try again", response.body
+    assert_response :unprocessable_entity
+    assert_match "reach the payments service", response.body
+    assert_match "no money moved", response.body
+    assert_not_requested :get, "#{SDP_URL}/v1/payments/transfers?wallet=#{WALLET_ID}"
+    assert_nil @user.reload.transfer_in_flight_at
+  end
+
+  test "rate-limited transfer POST renders the inline rejected error and releases the lock" do
+    stub_balance("5")
+    stub_request(:post, "#{SDP_URL}/v1/payments/transfers").to_return(
+      status: 429,
+      headers: { "Content-Type" => "application/json" },
+      body: { error: { code: "RATE_LIMITED", message: "too many requests" }, meta: {} }.to_json
+    )
+
+    post transfers_path, params: { recipient_id: @recipient.id, amount: "1" }
+
+    assert_response :unprocessable_entity
+    assert_match "rejected this transfer", response.body
+    assert_match "no money moved", response.body
+    assert_nil @user.reload.transfer_in_flight_at
+  end
+
+  test "balance read failure pre-flights to an inline error without touching the transfer endpoint" do
+    stub_request(:get, "#{SDP_URL}/v1/payments/wallets/#{WALLET_ID}/balances")
+      .to_raise(Errno::ECONNREFUSED)
+
+    post transfers_path, params: { recipient_id: @recipient.id, amount: "1" }
+
+    assert_response :unprocessable_entity
+    assert_match "read your balance", response.body
+    assert_not_requested :post, "#{SDP_URL}/v1/payments/transfers"
+    assert_nil @user.reload.transfer_in_flight_at
   end
 
   # -- scenario 8: transaction failed --------------------------------------------
@@ -361,8 +365,28 @@ class TransfersControllerTest < ActionDispatch::IntegrationTest
     )
   end
 
-  def stub_transfer_timeout
-    stub_request(:post, "#{SDP_URL}/v1/payments/transfers").to_timeout
+  # Read-timeout: the request reached SDP but no response arrived — outcome
+  # unknown, reconcile runs. Captures the memo the controller generated so
+  # list stubs can echo it back (the controller's memo is random per attempt).
+  def stub_transfer_read_timeout
+    @sent_memo = nil
+    stub_request(:post, "#{SDP_URL}/v1/payments/transfers")
+      .with { |req| @sent_memo = JSON.parse(req.body)["memo"]; true }
+      .to_raise(Net::ReadTimeout)
+  end
+
+  # List response built lazily at request time, echoing the captured memo —
+  # simulating SDP having recorded our timed-out transfer.
+  def stub_transfer_list_echoing_memo(status:, signature:)
+    stub_request(:get, "#{SDP_URL}/v1/payments/transfers")
+      .with(query: { "wallet" => WALLET_ID })
+      .to_return do |_request|
+        {
+          status: 200,
+          headers: { "Content-Type" => "application/json" },
+          body: { data: { transfers: [ outbound_row(status: status, signature: signature, memo: @sent_memo) ] }, meta: {} }.to_json
+        }
+      end
   end
 
   def stub_transfer_list(rows)
@@ -376,11 +400,11 @@ class TransfersControllerTest < ActionDispatch::IntegrationTest
   end
 
   def outbound_row(status:, signature:, amount: "1", destination: RECIPIENT_ADDRESS,
-                   created_at: Time.current.iso8601)
+                   created_at: Time.current.iso8601, memo: nil)
     {
       id: "tr_listed", direction: "outbound", status: status, signature: signature,
       token: "SOL", amount: amount, source: WALLET_ID, destination: destination,
-      createdAt: created_at
+      memo: memo, createdAt: created_at
     }
   end
 end

@@ -58,10 +58,17 @@ module Sdp
       assert_raises(Sdp::Faucet::Unavailable) { faucet.request_airdrop(ADDRESS, LAMPORTS) }
     end
 
-    test "timeout raises TimedOut after exactly one attempt — a faucet POST is never retried" do
-      stub = stub_rpc.to_timeout
+    test "read-timeout raises TimedOut after exactly one attempt — a faucet POST is never retried" do
+      stub = stub_rpc.to_raise(Net::ReadTimeout)
 
       assert_raises(Sdp::Faucet::TimedOut) { faucet.request_airdrop(ADDRESS, LAMPORTS) }
+      assert_requested(stub, times: 1)
+    end
+
+    test "connect-timeout raises Unavailable — the airdrop was never requested, fallback is safe" do
+      stub = stub_rpc.to_timeout
+
+      assert_raises(Sdp::Faucet::Unavailable) { faucet.request_airdrop(ADDRESS, LAMPORTS) }
       assert_requested(stub, times: 1)
     end
 
