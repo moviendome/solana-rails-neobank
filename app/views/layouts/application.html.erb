@@ -1,11 +1,11 @@
 <!DOCTYPE html>
 <html>
   <head>
-    <title><%= content_for(:title) || "Lamport & Sons" %></title>
+    <title><%= content_for(:title) || "Lamport" %></title>
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="application-name" content="Lamport & Sons">
-    <meta name="description" content="Lamport & Sons — banking on rails. Solana rails. A neo-bank demo on the Solana Developer Platform.">
+    <meta name="application-name" content="Lamport">
+    <meta name="description" content="Lamport — banking on rails. Solana rails. A neo-bank demo on the Solana Developer Platform.">
     <meta name="mobile-web-app-capable" content="yes">
     <%= csrf_meta_tags %>
     <%= csp_meta_tag %>
@@ -25,7 +25,7 @@
     <header class="site-header">
       <div class="container site-header__inner">
         <%= link_to root_path, class: "brand" do %>
-          Lamport <span class="brand__amp">&amp;</span> Sons
+          Lamport
         <% end %>
 
         <% if authenticated? %>

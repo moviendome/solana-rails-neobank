@@ -38,7 +38,7 @@ class DemoSetup
 
   # Returns the treasury wallet id (also printed as an export line).
   def call
-    say "== Lamport & Sons demo setup =="
+    say "== Lamport demo setup =="
 
     users = DEMO_USERS.map { |attrs| ensure_user(**attrs) }
     treasury = ensure_treasury

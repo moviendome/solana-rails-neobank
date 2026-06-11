@@ -1,4 +1,4 @@
-# Lamport & Sons
+# Lamport
 
 *Banking on rails. Solana rails.*
 

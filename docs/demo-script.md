@@ -1,6 +1,6 @@
 # The 3-minute demo — recording run order
 
-Lamport & Sons, episode 1. Everything backstage happens **before** recording;
+Lamport, episode 1. Everything backstage happens **before** recording;
 once the tape rolls there are zero setup steps (R7).
 
 ## Prerequisites checklist (before recording)

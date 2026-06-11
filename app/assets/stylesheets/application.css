@@ -1,5 +1,5 @@
 /*
- * Lamport & Sons — "Banking on rails. Solana rails."
+ * Lamport — "Banking on rails. Solana rails."
  *
  * One plain CSS file, no build step. Neighborhood-bank warmth, not crypto
  * neon: system font stack, one deep-green accent, generous whitespace,
@@ -78,7 +78,6 @@ code {
   white-space: nowrap;
 }
 .brand:hover { color: var(--accent-dark); }
-.brand__amp { color: var(--accent); font-weight: 400; }
 
 .site-nav {
   display: flex;
