@@ -10,17 +10,14 @@
 
     <p class="transfer__summary">
       The payments service timed out before confirming your transfer of
-      <strong><%= @amount %> SOL</strong> to <strong><%= @recipient.name %></strong>,
-      and we found no record of it.
+      <strong><%= @amount %> SOL</strong> to <strong><%= @recipient.name %></strong>.
     </p>
 
     <p>
-      It looks like the money did not move, so it's safe to try again —
-      but double-check your <%= link_to "activity", activity_path %> first if you want to be sure.
-    </p>
-
-    <p class="actions-row" style="justify-content: center;">
-      <%= link_to "Try again", new_transfer_path(recipient_id: @recipient.id, amount: @amount), class: "btn" %>
+      We're checking what happened in the background. Don't send it again —
+      if it went through it will appear in your
+      <%= link_to "activity", activity_path %> in a moment; if it didn't,
+      nothing moved and you can send it fresh from there.
     </p>
   </section>
 </div>

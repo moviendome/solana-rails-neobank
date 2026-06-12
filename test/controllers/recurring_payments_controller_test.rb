@@ -170,7 +170,7 @@ class RecurringPaymentsControllerTest < ActionDispatch::IntegrationTest
   # -- guard ---------------------------------------------------------------------------
 
   test "user without a ready wallet is sent home" do
-    @user.update!(sdp_wallet_id: nil, wallet_address: nil)
+    @user.update!(sdp_wallet_id: nil, wallet_address: nil, sdp_provisioning_state: "pending")
 
     get recurring_payments_path
 
@@ -179,11 +179,7 @@ class RecurringPaymentsControllerTest < ActionDispatch::IntegrationTest
 
   private
 
-  def create_wallet_user(name, email, wallet_id, address)
-    user = User.create!(name: name, email_address: email, password: "secret123")
-    user.update!(sdp_wallet_id: wallet_id, wallet_address: address)
-    user
-  end
+  # create_wallet_user comes from WalletTestHelper (test_helper.rb).
 
   def create_schedule
     RecurringPayment.create!(user: @user, recipient: @recipient, amount: "0.5", interval_seconds: 3600)

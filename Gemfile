@@ -18,9 +18,19 @@ gem "stimulus-rails"
 # Use Active Model has_secure_password [https://guides.rubyonrails.org/active_model_basics.html#securepassword]
 gem "bcrypt", "~> 3.1.7"
 
+# SDP custody: solana-sdp is the plain-Ruby API client, solrengine-sdp the
+# Rails engine (Wallet-per-User provisioning, persisted transfers, realtime
+# broadcasts). Path-sourced while the gems are pre-release; swap to RubyGems
+# releases once published.
+gem "solana-sdp", path: "/home/me/Code/solrengine.org/solana-sdp"
+gem "solrengine-sdp", path: "/home/me/Code/solrengine.org/solrengine-sdp"
+
 # Realtime wallet watching (accountSubscribe → Turbo Streams) and SOL/USD pricing.
 # The chain socket is only a doorbell — data still comes from the SDP API.
-gem "solrengine-realtime", "~> 0.1"
+# realtime is path-sourced for the 0.2 subscriber registry the engine needs;
+# rpc rides along for resolution.
+gem "solrengine-realtime", path: "/home/me/Code/solrengine.org/solrengine-realtime"
+gem "solrengine-rpc", path: "/home/me/Code/solrengine.org/solrengine-rpc"
 gem "solrengine-tokens", "~> 0.1"
 
 # Windows does not include zoneinfo files, so bundle the tzinfo-data gem

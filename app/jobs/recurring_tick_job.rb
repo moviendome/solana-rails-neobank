@@ -52,19 +52,19 @@ class RecurringTickJob < ApplicationJob
 
   def execute(schedule, execution)
     amount = BigDecimal(schedule.amount)
-    balance = Sdp::Sol.read_balance(schedule.user.sdp_wallet_id)
+    balance = Sol.read_balance(schedule.user.sdp_wallet_id)
 
     if balance.nil?
       return record_failure(schedule, execution, "Couldn't read the wallet balance — skipped this payment.")
-    elsif amount + Sdp::Sol.fee_buffer > balance
+    elsif amount + Sol.fee_buffer > balance
       return record_failure(
         schedule, execution,
-        "Not enough SOL — balance is #{Sdp::Sol.format(balance)} SOL, " \
-        "needed #{Sdp::Sol.format(amount + Sdp::Sol.fee_buffer)} including the network fee."
+        "Not enough SOL — balance is #{Sol.format(balance)} SOL, " \
+        "needed #{Sol.format(amount + Sol.fee_buffer)} including the network fee."
       )
     end
 
-    transfer = Sdp.client.create_transfer(
+    transfer = Solrengine::Sdp.client.create_transfer(
       source: schedule.user.sdp_wallet_id,
       destination: schedule.recipient.wallet_address,
       amount: schedule.amount

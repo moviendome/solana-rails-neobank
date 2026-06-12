@@ -1,6 +1,7 @@
 <%# locals: (entries:) -%>
-<%# Inner content of the "activity" frame — also broadcast by
-    Realtime::WalletBroadcaster, so it must render from locals alone. %>
+<%# Inner content of the "activity" frame — also broadcast by the engine's
+    realtime targets (request-context-free), so it must render from locals
+    alone. %>
 <section class="card">
   <% if entries.nil? %>
     <p class="activity__unavailable">Activity is unavailable right now — try again in a moment.</p>

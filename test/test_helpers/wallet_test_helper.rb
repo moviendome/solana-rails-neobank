@@ -1,10 +1,10 @@
 # Shared wallet/transfer fixtures for tests that exercise the SDP transfer
-# list (activity feed, broadcaster, controllers). One copy — the row shape
-# mirrors SDP's /v1/payments/transfers response.
+# list (activity feed, controllers). One copy — the row shape mirrors SDP's
+# /v1/payments/transfers response (paginated envelope: data IS the array).
 module WalletTestHelper
   def create_wallet_user(name, email, wallet_id, address)
     user = User.create!(name: name, email_address: email, password: "secret123")
-    user.update!(sdp_wallet_id: wallet_id, wallet_address: address)
+    user.update!(sdp_wallet_id: wallet_id, wallet_address: address, sdp_provisioning_state: "ready")
     user
   end
 
@@ -14,7 +14,7 @@ module WalletTestHelper
       .to_return(
         status: 200,
         headers: { "Content-Type" => "application/json" },
-        body: { data: { transfers: rows }, meta: {} }.to_json
+        body: { data: rows, meta: {} }.to_json
       )
   end
 

@@ -32,7 +32,7 @@ class DemoSetup
                  sleeper: ->(seconds) { sleep(seconds) })
     @out = out
     @treasury_path = Pathname(treasury_path)
-    @faucet = faucet || Sdp::Faucet.new
+    @faucet = faucet || Solrengine::Sdp::Faucet.new
     @sleeper = sleeper
   end
 
@@ -82,8 +82,9 @@ class DemoSetup
   end
 
   # Synchronous provisioning: the demo can't wait on a queue worker that may
-  # not be running yet. ProvisionWalletJob is idempotent (skips when the
-  # wallet exists), so calling it here never double-provisions.
+  # not be running yet. The engine's ProvisionWalletJob is idempotent (skips
+  # ready rows, adopts labeled wallets), so calling it here never
+  # double-provisions.
   #
   # The job swallows transient SDP failures by scheduling a retry (which
   # nothing here would run), so verify the wallet actually landed — a demo
@@ -94,7 +95,7 @@ class DemoSetup
       return
     end
 
-    ProvisionWalletJob.perform_now(user)
+    Solrengine::Sdp::ProvisionWalletJob.perform_now(user)
 
     if user.reload.sdp_wallet_id.blank?
       say "  ERROR: wallet provisioning for #{user.email_address} did not complete —"
@@ -115,7 +116,7 @@ class DemoSetup
       return existing
     end
 
-    wallet = Sdp.client.create_wallet(label: TREASURY_LABEL)
+    wallet = Solrengine::Sdp.client.create_wallet(label: TREASURY_LABEL)
     treasury = { wallet_id: wallet.id, public_key: wallet.public_key }
     treasury_path.write(JSON.pretty_generate(treasury))
     say "Created treasury wallet #{wallet.id} (saved to #{treasury_path.basename})."
@@ -136,9 +137,9 @@ class DemoSetup
   # -- funding ----------------------------------------------------------------
 
   def fund_treasury(treasury)
-    balance = Sdp::Sol.read_balance(treasury[:wallet_id])
+    balance = Sol.read_balance(treasury[:wallet_id])
     if balance && balance >= TREASURY_TARGET_SOL
-      say "Treasury already funded (#{Sdp::Sol.format(balance)} SOL) — skipping the faucet."
+      say "Treasury already funded (#{Sol.format(balance)} SOL) — skipping the faucet."
       return
     end
 
@@ -147,7 +148,7 @@ class DemoSetup
       signature = faucet.request_airdrop(treasury[:public_key], TREASURY_FUND_LAMPORTS)
       say "  airdrop landed (sig #{signature})."
       return
-    rescue Sdp::Faucet::Error => e
+    rescue Solrengine::Sdp::Faucet::Error => e
       say "  attempt #{attempt + 1}/#{FAUCET_ATTEMPTS} failed: #{e.message}"
       sleeper.call(FAUCET_BACKOFF_BASE * (2**attempt)) if attempt < FAUCET_ATTEMPTS - 1
     end
