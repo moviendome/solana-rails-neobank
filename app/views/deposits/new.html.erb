@@ -1,0 +1,21 @@
+<div class="deposit">
+  <h1>Add money</h1>
+
+  <section class="card">
+    <p>Top up your account with <strong><%= Sdp::Sol.format(DepositsController::DEPOSIT_SOL) %> SOL</strong> of devnet funds.</p>
+
+    <% if @cooldown_remaining %>
+      <%# Faucet recently rate-limited us — server-rendered cooldown state. %>
+      <button type="button" class="btn deposit__button deposit__button--cooldown" disabled>
+        Faucet cooling down — try again in <%= @cooldown_remaining %>s
+      </button>
+      <p class="deposit__hint">The devnet faucet rate-limited us. Give it a minute and try again.</p>
+    <% else %>
+      <%= button_to "Add #{Sdp::Sol.format(DepositsController::DEPOSIT_SOL)} SOL", deposit_path,
+            class: "btn deposit__button",
+            form: { data: { turbo_submits_with: "Adding…" } } %>
+      <p class="deposit__hint">Free devnet SOL — this is a demo bank, not a real one.</p>
+    <% end %>
+  </section>
+
+</div>

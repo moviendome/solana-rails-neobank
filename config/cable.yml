@@ -1,0 +1,21 @@
+# Development uses Solid Cable (not async) because broadcasts cross processes:
+# bin/solana_monitor broadcasts wallet updates that Puma must deliver to
+# browsers. The async adapter only works within a single process.
+development:
+  adapter: solid_cable
+  connects_to:
+    database:
+      writing: cable
+  polling_interval: 0.1.seconds
+  message_retention: 1.day
+
+test:
+  adapter: test
+
+production:
+  adapter: solid_cable
+  connects_to:
+    database:
+      writing: cable
+  polling_interval: 0.1.seconds
+  message_retention: 1.day

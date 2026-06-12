@@ -1,0 +1,13 @@
+<div class="activity">
+  <h1>Activity</h1>
+
+  <%# Incoming money appears without a reload: the page subscribes to the
+      per-wallet stream and bin/solana_monitor broadcasts a fresh feed when
+      the chain changes. No polling. %>
+  <%= turbo_stream_from Current.user.realtime_stream %>
+
+  <%= turbo_frame_tag "activity" do %>
+    <%= render "activity/feed", entries: @entries %>
+  <% end %>
+
+</div>

@@ -1,0 +1,26 @@
+<div class="auth-card">
+  <h1>Welcome back</h1>
+  <p class="auth-card__tagline">Banking on rails. Solana rails.</p>
+
+  <%= form_with url: session_path do |form| %>
+    <div class="field">
+      <%= form.label :email_address, "Email" %>
+      <%= form.email_field :email_address, required: true, autofocus: true, autocomplete: "username",
+            placeholder: "you@example.com", value: params[:email_address] %>
+    </div>
+
+    <div class="field">
+      <%= form.label :password, "Password" %>
+      <%= form.password_field :password, required: true, autocomplete: "current-password", maxlength: 72 %>
+    </div>
+
+    <div class="actions">
+      <%= form.submit "Sign in", class: "btn" %>
+    </div>
+  <% end %>
+
+  <p class="auth-card__footer">
+    <%= link_to "Forgot password?", new_password_path %> ·
+    <%= link_to "New here? Create an account", new_registration_path %>
+  </p>
+</div>

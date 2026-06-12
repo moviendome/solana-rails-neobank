@@ -1,0 +1,74 @@
+<div class="recurring">
+  <h1>Recurring payments</h1>
+
+  <% @paused.each do |schedule| %>
+    <div class="banner recurring__banner recurring__banner--paused" role="alert">
+      <strong>Paused:</strong>
+      “<%= schedule.recipient.name %> · <%= schedule.amount %> SOL <%= schedule.humanized_interval %>”
+      stopped after <%= RecurringPayment::MAX_CONSECUTIVE_FAILURES %> failed payments
+      (<%= schedule.last_execution&.error_message || "payment failed" %>).
+      Top up your balance, then resume.
+      <%= button_to "Resume", resume_recurring_payment_path(schedule), method: :patch, class: "btn btn--quiet recurring__resume" %>
+    </div>
+  <% end %>
+
+  <section class="card">
+    <% if @schedules.empty? %>
+      <p class="recurring__empty">
+        No recurring payments yet.<br>
+        <%= link_to "Set one up", new_recurring_payment_path %> — rent, allowance, you name it.
+      </p>
+    <% else %>
+      <ul class="recurring__list">
+        <% @schedules.each do |schedule| %>
+          <li class="recurring__row recurring__row--<%= schedule.status %>">
+            <span class="recurring__recipient"><%= schedule.recipient.name %></span>
+            <span class="recurring__amount"><%= schedule.amount %> SOL</span>
+            <span class="recurring__interval"><%= schedule.humanized_interval %></span>
+            <span class="recurring__status recurring__status--<%= schedule.status %>"><%= schedule.status.capitalize %></span>
+
+            <span class="recurring__last">
+              <% if (last = schedule.last_execution) %>
+                <% if last.confirmed? %>
+                  Last payment: sent
+                  <% if last.signature.present? %>
+                    (<%= link_to "Proof", solana_explorer_tx_url(last.signature),
+                          target: "_blank", rel: "noopener", class: "recurring__proof" %>)
+                  <% end %>
+                <% elsif last.failed? %>
+                  Last payment: failed — <%= last.error_message %>
+                <% else %>
+                  Last payment: in progress…
+                <% end %>
+              <% else %>
+                No payments yet
+              <% end %>
+            </span>
+
+            <span class="recurring__next">
+              <% if schedule.active? && schedule.next_run_at %>
+                Next: <%= schedule.next_run_at.future? ? "in #{time_ago_in_words(schedule.next_run_at)}" : "any moment now" %>
+              <% end %>
+            </span>
+
+            <span class="actions-row">
+              <% if schedule.paused? %>
+                <%= button_to "Resume", resume_recurring_payment_path(schedule), method: :patch, class: "btn btn--quiet recurring__resume" %>
+              <% end %>
+              <% unless schedule.cancelled? %>
+                <%= button_to "Cancel", cancel_recurring_payment_path(schedule), method: :patch,
+                      class: "btn btn--danger recurring__cancel",
+                      data: { turbo_confirm: "Cancel this recurring payment? Any in-progress payment will still complete." } %>
+              <% end %>
+            </span>
+          </li>
+        <% end %>
+      </ul>
+    <% end %>
+  </section>
+
+  <div class="actions-row">
+    <%= link_to "New recurring payment", new_recurring_payment_path, class: "btn" %>
+  </div>
+
+</div>

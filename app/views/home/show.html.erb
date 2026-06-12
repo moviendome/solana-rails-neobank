@@ -1,0 +1,89 @@
+<div class="home">
+  <% if Current.user.wallet_ready? %>
+    <% @paused_recurring.each do |schedule| %>
+      <div class="banner" role="alert">
+        <strong>Recurring payment paused:</strong>
+        “<%= schedule.recipient.name %> · <%= schedule.amount %> SOL <%= schedule.humanized_interval %>”
+        stopped after repeated failures.
+        <%= link_to "Review and resume", recurring_payments_path %>
+      </div>
+    <% end %>
+
+    <%# Live updates ride the per-wallet Turbo Stream: bin/solana_monitor
+        broadcasts balance + activity when the chain actually changes.
+        No polling — frames below load once and then update via cable. %>
+    <%= turbo_stream_from Current.user.realtime_stream %>
+
+    <section class="hero">
+      <p class="hero__greeting">Hello, <%= Current.user.name.presence || Current.user.email_address %></p>
+
+      <%# Centered balance; the eye toggle's state persists across
+          broadcast updates via localStorage. Skeleton shows during the
+          frame's one initial load. %>
+      <%= turbo_frame_tag "balance", src: balance_path do %>
+        <div class="balance-skeleton" aria-hidden="true">
+          <span class="skeleton skeleton--balance"></span>
+          <span class="skeleton skeleton--balance-sub"></span>
+        </div>
+      <% end %>
+
+      <%# The address pill stands where Revolut puts "Accounts". %>
+      <button type="button"
+              class="hero__address"
+              onclick="navigator.clipboard.writeText(this.dataset.address); this.querySelector('span').textContent = 'Copied!';"
+              data-address="<%= Current.user.wallet_address %>"
+              title="<%= Current.user.wallet_address %>">
+        <code><%= truncate_middle(Current.user.wallet_address) %></code>
+        <span class="hero__copy">Copy</span>
+      </button>
+
+      <nav class="action-grid" aria-label="Quick actions">
+        <%= link_to new_deposit_path, class: "action action--deposit" do %>
+          <span class="action__disc"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></span>
+          <span class="action__label">Add money</span>
+        <% end %>
+        <%= link_to new_transfer_path, class: "action action--send" do %>
+          <span class="action__disc"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="9 7 17 7 17 15"/></svg></span>
+          <span class="action__label">Send</span>
+        <% end %>
+        <%= link_to recurring_payments_path, class: "action action--recurring" do %>
+          <span class="action__disc"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2.1l4 4-4 4"/><path d="M3 12.2v-2a4 4 0 0 1 4-4h12.8"/><path d="M7 21.9l-4-4 4-4"/><path d="M21 11.8v2a4 4 0 0 1-4 4H4.2"/></svg></span>
+          <span class="action__label">Recurring</span>
+        <% end %>
+        <%= link_to activity_path, class: "action action--activity" do %>
+          <span class="action__disc"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg></span>
+          <span class="action__label">Activity</span>
+        <% end %>
+      </nav>
+    </section>
+
+    <%# Compact recent-transactions sheet — lazily loaded, then kept live
+        by the wallet stream broadcasts. Skeleton rows mimic the real
+        activity rows (disc + two lines + amount) until the frame loads. %>
+    <%= turbo_frame_tag "latest-activity", src: latest_activity_path do %>
+      <section class="latest-activity card" aria-hidden="true">
+        <h2 class="latest-activity__title">Latest activity</h2>
+        <ul class="activity__list">
+          <% 3.times do %>
+            <li class="activity__row activity__row--skeleton">
+              <span class="skeleton skeleton--disc"></span>
+              <span class="activity__body">
+                <span class="skeleton skeleton--line"></span>
+                <span class="skeleton skeleton--line skeleton--line-short"></span>
+              </span>
+              <span class="skeleton skeleton--amount"></span>
+            </li>
+          <% end %>
+        </ul>
+      </section>
+    <% end %>
+  <% else %>
+    <%# Wallet provisioning runs in the background — re-visit until it lands.
+        Turbo-safe: the Stimulus timer dies on navigation, unlike meta refresh. %>
+    <section class="card setting-up" data-controller="refresh" data-refresh-interval-value="2000">
+      <div class="spinner" aria-hidden="true"></div>
+      <h2>Setting up your account…</h2>
+      <p>Hello, <%= Current.user.name.presence || Current.user.email_address %> — we're opening your wallet on Solana. This usually takes a few seconds.</p>
+    </section>
+  <% end %>
+</div>

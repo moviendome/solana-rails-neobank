@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <title><%= content_for(:title) || "Lamport" %></title>
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="application-name" content="Lamport">
+    <meta name="description" content="Lamport — banking on rails. Solana rails. A neo-bank demo on the Solana Developer Platform.">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#0e0e12">
+    <%= csrf_meta_tags %>
+    <%= csp_meta_tag %>
+
+    <%= yield :head %>
+
+    <link rel="icon" href="/icon.png" type="image/png">
+    <link rel="icon" href="/icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/icon.png">
+
+    <%# Includes all stylesheet files in app/assets/stylesheets %>
+    <%= stylesheet_link_tag :app, "data-turbo-track": "reload" %>
+    <%= javascript_importmap_tags %>
+  </head>
+
+  <body>
+    <header class="site-header">
+      <div class="container site-header__inner">
+        <%= link_to root_path, class: "brand" do %>
+          Lamport
+        <% end %>
+
+        <% if authenticated? %>
+          <nav class="site-nav" aria-label="Main">
+            <%= link_to "Home", root_path, "aria-current": current_page?(root_path) ? "page" : nil %>
+            <%= link_to "Activity", activity_path, "aria-current": current_page?(activity_path) ? "page" : nil %>
+            <%= link_to "Recurring", recurring_payments_path, "aria-current": current_page?(recurring_payments_path) ? "page" : nil %>
+            <%= button_to "Sign out", session_path, method: :delete, class: "site-nav__signout" %>
+          </nav>
+        <% end %>
+      </div>
+    </header>
+
+    <main class="container">
+      <%# Only user-facing flash types render as banners — structured flash
+          entries (e.g. transfer receipts) are consumed by their own views. %>
+      <% { "notice" => flash[:notice], "alert" => flash[:alert] }.compact.each do |type, message| %>
+        <div class="flash flash--<%= type %>"><%= message %></div>
+      <% end %>
+
+      <%= yield %>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <div class="site-footer__top">
+          <span class="site-footer__tagline">Banking on rails. Solana rails.</span>
+          <span class="site-footer__disclaimer">Devnet demo — no real money.</span>
+        </div>
+        <div class="site-footer__credits">
+          <a href="https://platform.solana.com" target="_blank" rel="noopener" class="footer-credit">
+            <%= image_tag "solana-logo.svg", alt: "", class: "footer-credit__logo" %>
+            <span>Built on the <strong>Solana Developer Platform</strong></span>
+          </a>
+          <a href="https://solrengine.org" target="_blank" rel="noopener" class="footer-credit">
+            <%= image_tag "solrengine-logo.png", alt: "", class: "footer-credit__logo" %>
+            <span>Realtime &amp; pricing by <strong>SolRengine</strong></span>
+          </a>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

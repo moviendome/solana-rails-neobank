@@ -1,0 +1,868 @@
+/*
+ * Lamport — "Banking on rails. Solana rails."
+ *
+ * One plain CSS file, no build step. Dark, Revolut-style identity:
+ * near-black layered surfaces, a single electric violet accent reserved
+ * for actions and emphasis, hairline borders, restrained motion.
+ *
+ * Restraint rules: one glow (the balance hero), one gradient surface
+ * (the virtual card) — everything else flat layered dark.
+ */
+
+:root {
+  /* Surfaces — three tiers plus hairlines. */
+  --bg: #0e0e12;
+  --surface: #16161c;
+  --raised: #1e1e26;
+  --line: #26262e;
+  --line-strong: #34343f;
+
+  /* Text tiers. AA on every surface they sit on. */
+  --text: #f2f2f8;
+  --text-soft: #9a9aa8;
+  --text-faint: #7a7a88;
+
+  /* Accent — violet family, reserved for actions, links, proof, emphasis. */
+  --accent: #7e5eff;
+  --accent-bright: #8f73ff;   /* hover */
+  --accent-deep: #6a4ce6;     /* pressed */
+  --accent-text: #a18bff;     /* link-on-dark, AA against surfaces */
+  --accent-tint: rgba(126, 94, 255, 0.14);
+  --on-accent: #0d0d12;       /* text on accent fills */
+
+  /* States — muted, dark-tuned. */
+  --success: #2dd4a0;
+  --success-tint: rgba(45, 212, 160, 0.11);
+  --danger: #f0556c;
+  --danger-tint: rgba(240, 85, 108, 0.11);
+  --warn: #d9a547;
+  --warn-tint: rgba(217, 165, 71, 0.11);
+  --info: #6aa6f5;
+
+  --radius-sm: 10px;
+  --radius: 12px;
+  --radius-lg: 14px;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.28);
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.55;
+  color: var(--text);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1 { font-size: 1.55rem; letter-spacing: -0.02em; margin: 0 0 0.75rem; }
+h2 { font-size: 1.02rem; margin: 0 0 0.5rem; }
+
+a { color: var(--accent-text); text-decoration-thickness: 1px; text-underline-offset: 2px; }
+a:hover { color: var(--accent-bright); }
+
+code {
+  font-family: var(--mono);
+  font-size: 0.92em;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 0.1em 0.4em;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.container {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 0 1.25rem;
+}
+
+/* --- header / nav --------------------------------------------------------- */
+
+.site-header {
+  background: rgba(14, 14, 18, 0.92);
+  border-bottom: 1px solid var(--line);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.site-header__inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-top: 0.85rem;
+  padding-bottom: 0.85rem;
+}
+
+.brand {
+  font-weight: 700;
+  font-size: 1.12rem;
+  letter-spacing: -0.035em;
+  color: var(--text);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.brand::after {
+  /* The lamport dot — smallest unit of the brand. */
+  content: "";
+  display: inline-block;
+  width: 0.32em;
+  height: 0.32em;
+  margin-left: 0.14em;
+  border-radius: 50%;
+  background: var(--accent);
+  vertical-align: baseline;
+}
+.brand:hover { color: var(--text); }
+
+.site-nav {
+  display: flex;
+  align-items: center;
+  gap: 1.1rem;
+}
+
+.site-nav a {
+  color: var(--text-soft);
+  text-decoration: none;
+  font-size: 0.95rem;
+  transition: color 0.12s ease;
+}
+.site-nav a:hover { color: var(--text); }
+.site-nav a[aria-current="page"] {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.site-nav form { margin: 0; }
+.site-nav__signout {
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--text-soft);
+  font: inherit;
+  border-radius: 8px;
+  padding: 0.3rem 0.7rem;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: border-color 0.12s ease, color 0.12s ease;
+}
+.site-nav__signout:hover { border-color: var(--line-strong); color: var(--text); }
+
+/* --- main / footer --------------------------------------------------------- */
+
+main.container { padding-top: 2rem; padding-bottom: 3rem; }
+
+.site-footer {
+  border-top: 1px solid var(--line);
+  color: var(--text-faint);
+  font-size: 0.85rem;
+  padding: 1.4rem 0 2rem;
+}
+.site-footer__top {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding-bottom: 1rem;
+  margin-bottom: 1rem;
+  border-bottom: 1px solid var(--line);
+}
+.site-footer__tagline { color: var(--text-soft); }
+.site-footer__credits {
+  display: flex;
+  gap: 0.75rem 2rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.footer-credit {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  color: var(--text-faint);
+  text-decoration: none;
+  transition: color 0.12s ease;
+}
+.footer-credit strong { color: var(--text-soft); font-weight: 600; transition: color 0.12s ease; }
+.footer-credit:hover { color: var(--text-soft); }
+.footer-credit:hover strong { color: var(--text); }
+.footer-credit__logo {
+  height: 18px;
+  width: auto;
+  display: block;
+  /* PNG/SVG marks sit quietly until hovered. */
+  opacity: 0.75;
+  transition: opacity 0.12s ease;
+}
+.footer-credit:hover .footer-credit__logo { opacity: 1; }
+
+/* --- flash ------------------------------------------------------------------ */
+
+.flash {
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  padding: 0.7rem 1rem;
+  margin-bottom: 1.25rem;
+  font-size: 0.95rem;
+}
+.flash--notice {
+  border-color: rgba(45, 212, 160, 0.25);
+  background: var(--success-tint);
+  color: var(--success);
+}
+.flash--alert {
+  border-color: rgba(240, 85, 108, 0.25);
+  background: var(--danger-tint);
+  color: var(--danger);
+}
+
+/* --- cards & buttons --------------------------------------------------------- */
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: 1.4rem 1.5rem;
+  margin-bottom: 1.25rem;
+}
+
+/* :where() keeps these at class specificity so .btn--* modifiers win. */
+.btn,
+:where(button).btn,
+:where(input[type="submit"]).btn {
+  display: inline-block;
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  border-radius: var(--radius-sm);
+  padding: 0.55rem 1.15rem;
+  cursor: pointer;
+  text-decoration: none;
+  text-align: center;
+  transition: background-color 0.12s ease, border-color 0.12s ease,
+              color 0.12s ease, transform 0.12s ease;
+}
+.btn:hover {
+  background: var(--accent-bright);
+  border-color: var(--accent-bright);
+  color: var(--on-accent);
+}
+.btn:active {
+  background: var(--accent-deep);
+  border-color: var(--accent-deep);
+  transform: scale(0.98);
+}
+.btn[disabled] {
+  background: var(--raised);
+  border-color: var(--line);
+  color: var(--text-faint);
+  cursor: not-allowed;
+  transform: none;
+}
+
+.btn--ghost {
+  background: transparent;
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+.btn--ghost:hover { background: var(--raised); border-color: var(--line-strong); color: var(--text); }
+.btn--ghost:active { background: var(--raised); border-color: var(--line-strong); }
+
+.btn--quiet {
+  border-color: var(--line);
+  background: transparent;
+  color: var(--text-soft);
+  font-weight: 500;
+}
+.btn--quiet:hover { background: transparent; border-color: var(--line-strong); color: var(--text); }
+.btn--quiet:active { background: var(--raised); border-color: var(--line-strong); }
+
+.btn--danger {
+  border-color: rgba(240, 85, 108, 0.45);
+  background: transparent;
+  color: var(--danger);
+  font-weight: 500;
+}
+.btn--danger:hover { background: var(--danger-tint); border-color: var(--danger); color: var(--danger); }
+.btn--danger:active { background: var(--danger-tint); border-color: var(--danger); }
+
+.actions-row {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-top: 1rem;
+}
+.actions-row form { margin: 0; }
+
+/* --- forms ------------------------------------------------------------------- */
+
+.field { margin-bottom: 1rem; }
+.field label {
+  display: block;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--text-soft);
+  margin-bottom: 0.3rem;
+}
+.field input[type="text"],
+.field input[type="email"],
+.field input[type="password"],
+.field select {
+  width: 100%;
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 0.55rem 0.75rem;
+  transition: border-color 0.12s ease;
+  color-scheme: dark; /* native select popups + autofill follow the theme */
+}
+.field input::placeholder { color: var(--text-faint); }
+.field input:focus, .field select:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  border-color: var(--accent);
+}
+.field__hint { font-size: 0.85rem; color: var(--text-soft); margin-top: 0.3rem; }
+
+.form-errors {
+  border: 1px solid rgba(240, 85, 108, 0.25);
+  background: var(--danger-tint);
+  color: var(--danger);
+  border-radius: var(--radius);
+  padding: 0.7rem 1rem 0.7rem 1.6rem;
+  margin-bottom: 1.25rem;
+  font-size: 0.95rem;
+}
+.form-errors ul { margin: 0; padding-left: 1rem; }
+
+/* --- auth screens -------------------------------------------------------------- */
+
+.auth-card {
+  max-width: 420px;
+  margin: 2.5rem auto 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+  padding: 1.75rem 1.75rem 1.5rem;
+}
+.auth-card h1 { font-size: 1.35rem; }
+.auth-card__tagline { color: var(--text-soft); margin: -0.25rem 0 1.25rem; font-size: 0.95rem; }
+.auth-card__footer {
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.92rem;
+  color: var(--text-soft);
+}
+
+/* --- home: Revolut-style hero ----------------------------------------------------- */
+
+/* The system's one gradient surface: the hero field behind the balance. */
+.hero {
+  position: relative;
+  overflow: hidden;
+  text-align: center;
+  border-radius: var(--radius-lg);
+  padding: 2.2rem 1rem 1.8rem;
+  margin-bottom: 1rem;
+  background:
+    radial-gradient(120% 90% at 50% -20%, rgba(126, 94, 255, 0.55), transparent 70%),
+    linear-gradient(180deg, #2b2070 0%, #1c1656 35%, var(--surface) 100%);
+  border: 1px solid var(--line-strong);
+}
+.hero > * { position: relative; }
+
+.hero__greeting {
+  font-size: 0.85rem;
+  color: rgba(255, 255, 255, 0.65);
+  margin: 0 0 0.9rem;
+}
+
+.balance-toggle {
+  display: flex;
+  flex-wrap: wrap; /* the ≈USD line wraps to its own centered row */
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  margin: 0;
+}
+.balance__usd {
+  flex-basis: 100%;
+  font-size: 1rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, 0.55);
+  margin: 0.1rem 0 0;
+}
+.balance__amount {
+  font-size: clamp(2.4rem, 10vw, 3.2rem);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+  margin: 0;
+}
+.balance__amount small {
+  font-size: 1.1rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: rgba(255, 255, 255, 0.66);
+}
+/* Skeleton placeholders for the lazily-loaded home frames. Shimmer is a
+   sliding background gradient; sizes mirror the real content so nothing
+   jumps when the frame swaps in. */
+.skeleton {
+  display: inline-block;
+  border-radius: 8px;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.07) 25%,
+    rgba(255, 255, 255, 0.15) 50%,
+    rgba(255, 255, 255, 0.07) 75%
+  );
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.4s ease-in-out infinite;
+}
+@keyframes skeleton-shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+.balance-skeleton {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.55rem;
+  /* Match .balance-toggle's vertical footprint (amount line + usd line). */
+  padding: 0.35rem 0;
+}
+.skeleton--balance { width: 11rem; height: 2.6rem; border-radius: 12px; }
+.skeleton--balance-sub { width: 5.5rem; height: 0.9rem; }
+.skeleton--disc { width: 36px; height: 36px; border-radius: 12px; flex: none; }
+.skeleton--line { width: 58%; height: 0.8rem; }
+.skeleton--line-short { width: 36%; }
+.skeleton--amount { width: 3.4rem; height: 0.85rem; flex: none; }
+.activity__row--skeleton { border-bottom-color: transparent; }
+.activity__row--skeleton:hover { background: none; }
+.balance__unavailable { color: rgba(255, 255, 255, 0.66); margin: 0.4rem 0; }
+/* Masked by default; the eye reveals. State lives on data-revealed. */
+.balance-toggle[data-revealed="false"] .balance__value { display: none; }
+.balance-toggle[data-revealed="true"] .balance__mask { display: none; }
+.balance__mask { letter-spacing: 0.18em; }
+.balance__eye {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  color: rgba(255, 255, 255, 0.85);
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+.balance__eye:hover { background: rgba(255, 255, 255, 0.24); }
+
+/* Address pill — stands where Revolut puts "Accounts". Tap to copy. */
+.hero__address {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin-top: 0.9rem;
+  padding: 0.5rem 1.05rem;
+  border: none;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.1s ease;
+}
+.hero__address:hover { background: rgba(255, 255, 255, 0.26); }
+.hero__address:active { transform: scale(0.97); }
+.hero__address code {
+  background: none;
+  padding: 0;
+  font-size: 0.85rem;
+  color: inherit;
+}
+.hero__copy {
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: rgba(255, 255, 255, 0.66);
+}
+
+/* Quick actions — icon discs with labels, Revolut-style. */
+.action-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.4rem;
+  max-width: 420px;
+  margin: 1.7rem auto 0;
+}
+.action {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  text-decoration: none;
+  color: rgba(255, 255, 255, 0.8);
+}
+.action__disc {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  transition: background 0.15s ease, transform 0.1s ease;
+}
+.action:hover .action__disc { background: rgba(255, 255, 255, 0.26); }
+.action:active .action__disc { transform: scale(0.94); }
+
+/* Per-action tints, echoing the activity feed's color language:
+   green = money in, violet = send, amber = scheduled, blue = history. */
+.action--deposit .action__disc { background: rgba(45, 212, 160, 0.18); border: 1px solid rgba(45, 212, 160, 0.28); color: var(--success); }
+.action--deposit:hover .action__disc { background: rgba(45, 212, 160, 0.3); }
+.action--send .action__disc { background: rgba(126, 94, 255, 0.32); border: 1px solid rgba(126, 94, 255, 0.45); color: #d6cbff; }
+.action--send:hover .action__disc { background: rgba(126, 94, 255, 0.48); }
+.action--recurring .action__disc { background: rgba(217, 165, 71, 0.16); border: 1px solid rgba(217, 165, 71, 0.28); color: var(--warn); }
+.action--recurring:hover .action__disc { background: rgba(217, 165, 71, 0.28); }
+.action--activity .action__disc { background: rgba(106, 166, 245, 0.16); border: 1px solid rgba(106, 166, 245, 0.28); color: var(--info); }
+.action--activity:hover .action__disc { background: rgba(106, 166, 245, 0.28); }
+.action__label { font-size: 0.78rem; font-weight: 500; }
+
+/* Latest activity — the compact sheet under the hero. */
+.latest-activity { padding: 1rem 1.1rem 0.6rem; }
+.latest-activity__title {
+  color: var(--text-faint);
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  margin: 0 0 0.4rem;
+}
+.latest-activity .activity__row { padding: 0.65rem 0; }
+.latest-activity__all { text-align: center; margin: 0.35rem 0 0.5rem; }
+.latest-activity__all a {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--accent-text);
+  text-decoration: none;
+}
+.latest-activity__all a:hover { text-decoration: underline; }
+
+/* --- home: provisioning state ----------------------------------------------------- */
+
+.setting-up { text-align: center; padding: 2.5rem 1.5rem; }
+.setting-up h2 { font-size: 1.25rem; }
+.setting-up p { color: var(--text-soft); }
+.spinner {
+  width: 28px;
+  height: 28px;
+  margin: 0 auto 1rem;
+  border: 3px solid var(--line);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* --- banners ------------------------------------------------------------------------ */
+
+.banner {
+  border-radius: var(--radius);
+  border: 1px solid rgba(217, 165, 71, 0.25);
+  background: var(--warn-tint);
+  color: var(--warn);
+  padding: 0.8rem 1rem;
+  margin-bottom: 1.25rem;
+  font-size: 0.95rem;
+}
+.banner a { color: var(--warn); font-weight: 600; }
+.banner form { display: inline; margin-left: 0.5rem; }
+
+/* --- deposit / transfer ---------------------------------------------------------------- */
+
+.deposit__button--cooldown { width: 100%; }
+.deposit__hint { color: var(--text-soft); font-size: 0.92rem; }
+
+.transfer__balance { color: var(--text-soft); font-size: 0.95rem; margin-top: 0; }
+.transfer__balance strong { color: var(--text); font-variant-numeric: tabular-nums; }
+.transfer__fee-note { font-size: 0.85rem; color: var(--text-faint); }
+.transfer__send-max {
+  display: inline-block;
+  margin-top: 0.35rem;
+  font-size: 0.88rem;
+}
+.transfer__error {
+  border: 1px solid rgba(240, 85, 108, 0.25);
+  background: var(--danger-tint);
+  color: var(--danger);
+  border-radius: var(--radius);
+  padding: 0.7rem 1rem;
+  margin-bottom: 1.25rem;
+  font-size: 0.95rem;
+}
+
+/* --- receipts ---------------------------------------------------------------------------- */
+
+.result-card { text-align: center; padding: 2.5rem 1.5rem 2.25rem; }
+.result-card h1 { margin-bottom: 0.4rem; font-size: 1.35rem; }
+
+.result-card__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 1rem;
+  border-radius: 50%;
+  background: var(--raised);
+  border: 1px solid var(--line-strong);
+  font-size: 1.5rem;
+  line-height: 1;
+}
+.result-card--confirmed .result-card__icon { color: var(--success); }
+.result-card--pending .result-card__icon { color: var(--warn); }
+
+/* Confirmed receipts swap the text glyph for the drawn check. */
+.transfer--confirmed .result-card__icon { display: none; }
+/* Pending swaps the emoji for the clock disc; "unknown" keeps its "?" disc. */
+.transfer--pending .result-card__icon { display: none; }
+
+.receipt-check {
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 1.1rem;
+  color: var(--success);
+}
+.receipt-check svg { display: block; width: 100%; height: 100%; }
+.receipt-check__ring {
+  stroke-dasharray: 158;
+  stroke-dashoffset: 158;
+  transform: rotate(-90deg);
+  transform-origin: center;
+  animation: draw-ring 0.4s ease-out forwards;
+}
+.receipt-check__mark {
+  stroke-dasharray: 32;
+  stroke-dashoffset: 32;
+  animation: draw-mark 0.2s ease-out 0.3s forwards;
+}
+@keyframes draw-ring { to { stroke-dashoffset: 0; } }
+@keyframes draw-mark { to { stroke-dashoffset: 0; } }
+
+.receipt-badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 1rem;
+  border-radius: 50%;
+  background: var(--warn-tint);
+  border: 1px solid rgba(217, 165, 71, 0.3);
+  color: var(--warn);
+}
+.receipt-badge svg { width: 26px; height: 26px; display: block; }
+/* The badge reuses the activity icon partial — strip the row-disc chrome. */
+.receipt-badge .activity__icon {
+  width: auto;
+  height: auto;
+  background: none;
+  border: none;
+  color: inherit;
+  animation: none;
+}
+
+.receipt-amount {
+  font-size: clamp(2rem, 6vw, 2.6rem);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  margin: 0.5rem 0 0.15rem;
+}
+.receipt-amount small { font-size: 1rem; font-weight: 500; color: var(--text-soft); letter-spacing: 0; }
+
+.result-card .transfer__summary { color: var(--text-soft); margin-top: 0.2rem; }
+.result-card .transfer__summary strong { color: var(--text); }
+.result-card > p:not([class]) { color: var(--text-soft); }
+.transfer__proof { margin: 1.4rem 0 0.25rem; }
+.transfer__proof .transfer__explorer-link {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+.transfer__proof .transfer__explorer-link:hover {
+  background: var(--accent-bright);
+  border-color: var(--accent-bright);
+}
+
+/* --- activity feed --------------------------------------------------------------------------- */
+
+.activity__list { list-style: none; margin: 0; padding: 0; }
+
+.activity__row {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.8rem 0.4rem;
+  margin: 0 -0.4rem;
+  border-bottom: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  animation: row-in 0.18s ease-out backwards;
+  transition: background-color 0.12s ease;
+}
+.activity__row:hover { background: var(--raised); border-bottom-color: transparent; }
+.activity__row:last-child { border-bottom: none; }
+
+/* Stagger the first eight rows in. */
+.activity__row:nth-child(1) { animation-delay: 0.02s; }
+.activity__row:nth-child(2) { animation-delay: 0.05s; }
+.activity__row:nth-child(3) { animation-delay: 0.08s; }
+.activity__row:nth-child(4) { animation-delay: 0.11s; }
+.activity__row:nth-child(5) { animation-delay: 0.14s; }
+.activity__row:nth-child(6) { animation-delay: 0.17s; }
+.activity__row:nth-child(7) { animation-delay: 0.2s; }
+.activity__row:nth-child(8) { animation-delay: 0.23s; }
+@keyframes row-in {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Leading icon disc, tinted per kind. */
+.activity__icon {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  color: var(--text-soft);
+}
+.activity__icon svg { width: 19px; height: 19px; display: block; }
+.activity__icon--deposit,
+.activity__icon--received { background: var(--success-tint); border-color: rgba(45, 212, 160, 0.2); color: var(--success); }
+.activity__icon--recurring { background: var(--accent-tint); border-color: rgba(126, 94, 255, 0.25); color: var(--accent-text); }
+.activity__icon--pending { background: var(--warn-tint); border-color: rgba(217, 165, 71, 0.2); color: var(--warn); animation: pending-pulse 1.6s ease-in-out infinite; }
+.activity__icon--failed { background: var(--danger-tint); border-color: rgba(240, 85, 108, 0.2); color: var(--danger); }
+@keyframes pending-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+
+.activity__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.05rem; }
+.activity__label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.activity__amount {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.activity__amount--inbound { color: var(--success); }
+.activity__row--failed .activity__amount { color: var(--text-faint); text-decoration: line-through; }
+.activity__row--processing .activity__amount { color: var(--text-soft); }
+.activity__status { font-size: 0.84rem; white-space: nowrap; }
+.activity__status--pending { color: var(--warn); }
+.activity__status--failed { color: var(--danger); }
+.activity__proof { font-size: 0.84rem; white-space: nowrap; }
+.activity__empty, .activity__unavailable, .recurring__empty {
+  text-align: center;
+  color: var(--text-soft);
+  padding: 2rem 1rem;
+  margin: 0;
+}
+
+/* --- recurring -------------------------------------------------------------------------------- */
+
+.recurring__list { list-style: none; margin: 0; padding: 0; }
+.recurring__row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.2rem 1rem;
+  padding: 1rem 0.25rem;
+  border-bottom: 1px solid var(--line);
+}
+.recurring__row:last-child { border-bottom: none; }
+.recurring__row--cancelled { opacity: 0.55; }
+.recurring__recipient { font-weight: 600; }
+.recurring__amount { font-variant-numeric: tabular-nums; font-weight: 600; text-align: right; }
+.recurring__interval { color: var(--text-soft); font-size: 0.92rem; }
+.recurring__status {
+  justify-self: end;
+  font-size: 0.76rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  border-radius: 99px;
+  padding: 0.12rem 0.65rem;
+  border: 1px solid transparent;
+}
+.recurring__status--active { background: var(--success-tint); border-color: rgba(45, 212, 160, 0.25); color: var(--success); }
+.recurring__status--paused { background: var(--warn-tint); border-color: rgba(217, 165, 71, 0.25); color: var(--warn); }
+.recurring__status--cancelled { background: var(--raised); border-color: var(--line); color: var(--text-soft); }
+.recurring__last, .recurring__next {
+  grid-column: 1 / -1;
+  font-size: 0.88rem;
+  color: var(--text-soft);
+}
+.recurring__row .actions-row { grid-column: 1 / -1; margin-top: 0.5rem; }
+
+/* --- motion gate ------------------------------------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  .btn:active, button.btn:active, input[type="submit"].btn:active,
+  .hero__address:active, .action:active .action__disc { transform: none; }
+  .receipt-check__ring, .receipt-check__mark { stroke-dashoffset: 0; }
+}
+
+/* --- mobile-first refinements ------------------------------------------------------ */
+
+@media (max-width: 480px) {
+  main.container { padding-top: 1.1rem; }
+  .container { padding-left: 14px; padding-right: 14px; }
+
+  .site-header__inner { gap: 0.5rem; }
+  .site-nav { gap: 0.65rem; font-size: 0.85rem; }
+  .brand { font-size: 1.05rem; }
+
+  .hero { padding: 1.7rem 0.8rem 1.4rem; }
+  .action__disc { width: 48px; height: 48px; }
+  .action__label { font-size: 0.72rem; }
+
+  .activity__label,
+  .latest-activity .activity__label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .activity__body { min-width: 0; }
+
+  .receipt-amount { font-size: 2rem; }
+}

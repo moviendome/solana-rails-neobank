@@ -1,0 +1,30 @@
+<%# A receipt is a one-shot snapshot — never let Turbo's cache resurface it. %>
+<% content_for :head do %>
+  <meta name="turbo-cache-control" content="no-store">
+<% end %>
+
+<div class="transfer transfer--confirmed">
+  <section class="card result-card result-card--confirmed">
+    <div class="receipt-check" aria-hidden="true">
+      <svg viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-width="2.5"
+           stroke-linecap="round" stroke-linejoin="round">
+        <circle class="receipt-check__ring" cx="28" cy="28" r="25"/>
+        <path class="receipt-check__mark" d="M18 29.5l7 7L38.5 22"/>
+      </svg>
+    </div>
+    <span class="result-card__icon" aria-hidden="true">✓</span>
+    <h1>Money sent</h1>
+
+    <p class="receipt-amount"><%= @amount %> <small>SOL</small></p>
+
+    <p class="transfer__summary">
+      You sent <strong><%= @amount %> SOL</strong> to <strong><%= @recipient.name %></strong>.
+    </p>
+
+    <p class="transfer__proof">
+      <%= link_to "View proof on Solana Explorer", solana_explorer_tx_url(@signature),
+            target: "_blank", rel: "noopener", class: "btn btn--ghost transfer__explorer-link" %>
+    </p>
+
+  </section>
+</div>
