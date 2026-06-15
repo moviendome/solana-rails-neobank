@@ -47,7 +47,7 @@ class HomeControllerTest < ActionDispatch::IntegrationTest
 
   def create_user(wallet: false)
     user = User.create!(name: "Leo Demo", email_address: "leo@example.com", password: "secret123")
-    user.update!(sdp_wallet_id: "wal_123", wallet_address: "7g4PublicKeyBase58xyz") if wallet
+    user.update!(sdp_wallet_id: "wal_123", wallet_address: "7g4PublicKeyBase58xyz", sdp_provisioning_state: "ready") if wallet
     user
   end
 

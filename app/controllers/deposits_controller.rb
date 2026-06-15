@@ -54,7 +54,7 @@ class DepositsController < ApplicationController
     case outcome
     when :sent
       if balance_increased?(pre_deposit_sol)
-        redirect_to root_path, notice: "Money added — #{Sdp::Sol.format(DEPOSIT_SOL)} SOL is in your account."
+        redirect_to root_path, notice: "Money added — #{Sol.format(DEPOSIT_SOL)} SOL is in your account."
       else
         redirect_to root_path, notice: "Deposit sent — your balance may take a moment to update."
       end
@@ -77,17 +77,17 @@ class DepositsController < ApplicationController
   #            through to the treasury (that would risk double-funding).
   # :failed — the airdrop definitely did not happen; the fallback may run.
   def fund_via_faucet
-    signature = Sdp::Faucet.new.request_airdrop(Current.user.wallet_address, DEPOSIT_LAMPORTS)
+    signature = Solrengine::Sdp::Faucet.new.request_airdrop(Current.user.wallet_address, DEPOSIT_LAMPORTS)
     Rails.logger.info("[deposit] faucet airdrop for user #{Current.user.id} (sig #{signature})")
     :sent
-  rescue Sdp::Faucet::RateLimited => e
+  rescue Solrengine::Sdp::Faucet::RateLimited => e
     session[:last_faucet_429_at] = Time.current.iso8601
     Rails.logger.info("[deposit] faucet rate limited for user #{Current.user.id}: #{e.message}")
     :failed
-  rescue Sdp::Faucet::TimedOut => e
+  rescue Solrengine::Sdp::Faucet::TimedOut => e
     Rails.logger.info("[deposit] faucet timed out for user #{Current.user.id} — airdrop may land late: #{e.message}")
     :unknown
-  rescue Sdp::Faucet::Unavailable => e
+  rescue Solrengine::Sdp::Faucet::Unavailable => e
     Rails.logger.info("[deposit] faucet unavailable for user #{Current.user.id}: #{e.message}")
     :failed
   end
@@ -97,10 +97,10 @@ class DepositsController < ApplicationController
   def fund_via_treasury
     return :failed if treasury_wallet_id.blank?
 
-    transfer = Sdp.client.create_transfer(
+    transfer = Solrengine::Sdp.client.create_transfer(
       source: treasury_wallet_id,
       destination: Current.user.wallet_address,
-      amount: Sdp::Sol.format(DEPOSIT_SOL)
+      amount: Sol.format(DEPOSIT_SOL)
     )
     Rails.logger.info("[deposit] treasury fallback for user #{Current.user.id} (sig #{transfer.signature})")
     :sent
@@ -135,11 +135,16 @@ class DepositsController < ApplicationController
   # Balance read with short timeouts: in-request polling must stay snappy
   # even when SDP is degraded (the default client would block ~24s per read).
   def quick_read_sol_balance
-    Sdp::Sol.read_balance(Current.user.sdp_wallet_id, client: quick_client)
+    Sol.read_balance(Current.user.sdp_wallet_id, client: quick_client)
   end
 
   def quick_client
-    @quick_client ||= Sdp::Client.new(open_timeout: POLL_TIMEOUT, read_timeout: POLL_TIMEOUT)
+    @quick_client ||= Sdp::Client.new(
+      api_key: Solrengine::Sdp.configuration.api_key,
+      base_url: Solrengine::Sdp.configuration.base_url,
+      open_timeout: POLL_TIMEOUT,
+      read_timeout: POLL_TIMEOUT
+    )
   end
 
   # --- faucet cooldown -----------------------------------------------------

@@ -20,7 +20,7 @@ class RegistrationsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "signup enqueues exactly one wallet provisioning job" do
-    assert_enqueued_jobs 1, only: ProvisionWalletJob do
+    assert_enqueued_jobs 1, only: Solrengine::Sdp::ProvisionWalletJob do
       post registration_path, params: {
         user: {
           name: "Ana Demo",
@@ -36,7 +36,7 @@ class RegistrationsControllerTest < ActionDispatch::IntegrationTest
     User.create!(name: "First Ana", email_address: "ana@example.com", password: "secret123")
 
     assert_no_difference("User.count") do
-      assert_enqueued_jobs 0, only: ProvisionWalletJob do
+      assert_enqueued_jobs 0, only: Solrengine::Sdp::ProvisionWalletJob do
         post registration_path, params: {
           user: {
             name: "Second Ana",

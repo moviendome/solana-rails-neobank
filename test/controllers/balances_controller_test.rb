@@ -37,7 +37,7 @@ class BalancesControllerTest < ActionDispatch::IntegrationTest
       .to_return(
         status: 200,
         headers: { "Content-Type" => "application/json" },
-        body: { Sdp::Price::SOL_MINT => { "usdPrice" => 100.0 } }.to_json
+        body: { Sol::SOL_MINT => { "usdPrice" => 100.0 } }.to_json
       )
 
     get balance_path
@@ -101,7 +101,7 @@ class BalancesControllerTest < ActionDispatch::IntegrationTest
 
   def create_user(wallet: false)
     user = User.create!(name: "Leo Demo", email_address: "leo@example.com", password: "secret123")
-    user.update!(sdp_wallet_id: "wal_123", wallet_address: "7g4PublicKeyBase58xyz") if wallet
+    user.update!(sdp_wallet_id: "wal_123", wallet_address: "7g4PublicKeyBase58xyz", sdp_provisioning_state: "ready") if wallet
     user
   end
 

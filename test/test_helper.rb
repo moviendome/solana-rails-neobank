@@ -1,7 +1,7 @@
 ENV["RAILS_ENV"] ||= "test"
 
-# Tests never hit a real SDP stack: Sdp.client is built from these and all
-# HTTP is stubbed with WebMock against this explicit base URL.
+# Tests never hit a real SDP stack: Solrengine::Sdp.client is built from
+# these and all HTTP is stubbed with WebMock against this explicit base URL.
 ENV["SDP_API_KEY"] ||= "test-key"
 ENV["SDP_API_BASE_URL"] ||= "http://127.0.0.1:8787"
 ENV["SOLANA_RPC_URL"] ||= "http://127.0.0.1:8899"

@@ -254,11 +254,7 @@ class RecurringTickJobTest < ActiveJob::TestCase
 
   private
 
-  def create_wallet_user(name, email, wallet_id, address)
-    user = User.create!(name: name, email_address: email, password: "secret123")
-    user.update!(sdp_wallet_id: wallet_id, wallet_address: address)
-    user
-  end
+  # create_wallet_user comes from WalletTestHelper (test_helper.rb).
 
   # A schedule created `age` ago whose current period is due. created_at is
   # backdated so period_index lands deterministically (age 90min / 1h → 1).

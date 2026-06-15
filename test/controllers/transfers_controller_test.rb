@@ -2,6 +2,8 @@ require "test_helper"
 require "webmock/minitest"
 
 class TransfersControllerTest < ActionDispatch::IntegrationTest
+  include ActiveJob::TestHelper
+
   SDP_URL = ENV.fetch("SDP_API_BASE_URL") # http://127.0.0.1:8787 (test_helper)
   WALLET_ID = "wal_sender"
   ADDRESS = "SenderPubKey1111111111111111111111"
@@ -27,7 +29,7 @@ class TransfersControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to receipt_transfers_path
     follow_redirect!
     assert_response :success
-    assert_no_match(/recipient_id/, response.body) # flash hash must not leak as a banner
+    assert_no_match(/recipient_id/, response.body) # flash must not leak as a banner
     assert_match "Money sent", response.body
     assert_match "Rita Recipient", response.body
     assert_match "https://explorer.solana.com/tx/5sigHappyPath111?cluster=devnet", response.body
@@ -36,6 +38,22 @@ class TransfersControllerTest < ActionDispatch::IntegrationTest
       body["source"] == WALLET_ID && body["destination"] == RECIPIENT_ADDRESS &&
         body["amount"] == "1.0" && body["token"] == "SOL"
     end
+  end
+
+  test "every send persists an engine transfer row carrying its reconcile memo token" do
+    stub_balance("5")
+    stub_transfer_success(signature: "5sigPersisted111")
+
+    assert_difference -> { Solrengine::Sdp::Transfer.count }, 1 do
+      post transfers_path, params: { recipient_id: @recipient.id, amount: "1" }
+    end
+
+    transfer = Solrengine::Sdp::Transfer.last
+    assert_equal "confirmed", transfer.status
+    assert_equal "5sigPersisted111", transfer.signature
+    assert_equal WALLET_ID, transfer.source_wallet_id
+    assert_equal RECIPIENT_ADDRESS, transfer.destination
+    assert_match(/\Asdp-/, transfer.memo_token)
   end
 
   # -- scenario 2: insufficient balance incl. fee buffer -----------------------
@@ -143,96 +161,57 @@ class TransfersControllerTest < ActionDispatch::IntegrationTest
     assert_match "Money sent", response.body
   end
 
-  # -- scenario 7: timeout → reconcile (memo-based) --------------------------------
+  # -- scenario 7: timeout → unknown row, engine reconciles out-of-band ---------
   #
-  # Every manual send carries a unique memo; reconcile matches ONLY that memo.
-  # Read-timeout (request sent, no response) is the unknown-outcome path —
-  # connect-timeout is not (see the unreachable test below).
+  # The create POST is NEVER retried (no idempotency key upstream). A read
+  # timeout leaves the outcome genuinely unknown: the engine marks the
+  # persisted row "unknown" and TrackTransferJob reconciles it by memo token
+  # outside the request. The receipt is honest about the limbo.
 
-  test "timeout with our memo on a processing row shows pending copy and never re-creates" do
+  test "timeout marks the row unknown, shows the can't-confirm receipt, and hands off to TrackTransferJob" do
     stub_balance("5")
-    stub_transfer_read_timeout
-    stub_transfer_list_echoing_memo(status: "processing", signature: nil)
+    stub_request(:post, "#{SDP_URL}/v1/payments/transfers").to_raise(Net::ReadTimeout)
 
-    post transfers_path, params: { recipient_id: @recipient.id, amount: "1" }
+    assert_enqueued_with(job: Solrengine::Sdp::TrackTransferJob) do
+      post transfers_path, params: { recipient_id: @recipient.id, amount: "1" }
+    end
 
     assert_redirected_to receipt_transfers_path
     follow_redirect!
     assert_response :success
     assert_match "We can't confirm yet", response.body
-    assert_match "still processing", response.body
     assert_match "Don't send it again", response.body
-    assert_no_match(/safe to try again/i, response.body)
     assert_requested :post, "#{SDP_URL}/v1/payments/transfers", times: 1
+
+    transfer = Solrengine::Sdp::Transfer.last
+    assert_equal "unknown", transfer.status
+    assert_nil @user.reload.transfer_in_flight_at # lock never waits on the reconcile
   end
 
-  test "timeout with our memo on a confirmed row shows success with the explorer link" do
+  test "the receipt renders the row's CURRENT state — a reconciled row shows the confirmation" do
     stub_balance("5")
-    stub_transfer_read_timeout
-    stub_transfer_list_echoing_memo(status: "confirmed", signature: "5sigReconciled222")
+    stub_request(:post, "#{SDP_URL}/v1/payments/transfers").to_raise(Net::ReadTimeout)
 
     post transfers_path, params: { recipient_id: @recipient.id, amount: "1" }
-
     assert_redirected_to receipt_transfers_path
+
+    # TrackTransferJob settles the row before the user lands on the receipt
+    # (simulated here — the job's own behavior is covered in the engine gem).
+    Solrengine::Sdp::Transfer.last.update!(status: "confirmed", signature: "5sigReconciled222")
+
     follow_redirect!
     assert_response :success
     assert_match "Money sent", response.body
     assert_match "https://explorer.solana.com/tx/5sigReconciled222?cluster=devnet", response.body
-    assert_requested :post, "#{SDP_URL}/v1/payments/transfers", times: 1
-  end
-
-  test "timeout with no matching row allows a retry with a warning" do
-    stub_balance("5")
-    stub_transfer_read_timeout
-    stub_transfer_list([]) # nothing landed
-
-    post transfers_path, params: { recipient_id: @recipient.id, amount: "1" }
-
-    assert_redirected_to receipt_transfers_path
-    follow_redirect!
-    assert_response :success
-    assert_match "We can't confirm yet", response.body
-    assert_match "safe to try again", response.body
-    assert_match "Try again", response.body
-    assert_requested :post, "#{SDP_URL}/v1/payments/transfers", times: 1
-  end
-
-  test "timeout reconcile never claims a memo-less row — even an identical concurrent recurring transfer" do
-    # The dangerous shape: a recurring schedule to the SAME recipient for the
-    # SAME amount fires while our manual send times out. Its row has no (or a
-    # different) memo, so it must never be claimed as this send — claiming it
-    # would mask a double payment behind a confident receipt.
-    schedule = RecurringPayment.create!(
-      user: @user, recipient: @recipient, amount: "1", interval_seconds: 3600
-    )
-    schedule.executions.create!(
-      period_index: 0, status: "pending", executed_at: nil
-    )
-
-    stub_balance("5")
-    stub_transfer_read_timeout
-    stub_transfer_list([
-      outbound_row(status: "confirmed", signature: "5sigRecurring999", memo: nil),
-      outbound_row(status: "confirmed", signature: "5sigOldSend888", memo: "lamport-aaaaaaaaaaaaaaaaaaaa")
-    ])
-
-    post transfers_path, params: { recipient_id: @recipient.id, amount: "1" }
-
-    assert_redirected_to receipt_transfers_path
-    follow_redirect!
-    assert_response :success
-    assert_match "We can't confirm yet", response.body
-    assert_no_match(/5sigRecurring999/, response.body)
-    assert_no_match(/5sigOldSend888/, response.body)
   end
 
   # -- scenario 7b: failures that are NOT unknown-outcome --------------------------
 
-  test "connect-failure on the transfer POST renders the inline error — no reconcile, no money moved" do
+  test "connect-failure on the transfer POST renders the inline error — no money moved" do
     stub_balance("5")
     # WebMock's to_timeout raises Net::OpenTimeout: the connection never
-    # opened, the transfer was definitely not sent → Unavailable, not the
-    # reconcile path.
+    # opened, the transfer was definitely not sent → settled failed "unsent:",
+    # never the unknown/reconcile path.
     stub_request(:post, "#{SDP_URL}/v1/payments/transfers").to_timeout
 
     post transfers_path, params: { recipient_id: @recipient.id, amount: "1" }
@@ -241,10 +220,12 @@ class TransfersControllerTest < ActionDispatch::IntegrationTest
     assert_match "reach the payments service", response.body
     assert_match "no money moved", response.body
     assert_not_requested :get, "#{SDP_URL}/v1/payments/transfers?wallet=#{WALLET_ID}"
+    assert_equal "failed", Solrengine::Sdp::Transfer.last.status
+    assert_match(/\Aunsent:/, Solrengine::Sdp::Transfer.last.sdp_error)
     assert_nil @user.reload.transfer_in_flight_at
   end
 
-  test "rate-limited transfer POST renders the inline rejected error and releases the lock" do
+  test "rate-limited transfer POST renders the inline failed error and releases the lock" do
     stub_balance("5")
     stub_request(:post, "#{SDP_URL}/v1/payments/transfers").to_return(
       status: 429,
@@ -255,8 +236,9 @@ class TransfersControllerTest < ActionDispatch::IntegrationTest
     post transfers_path, params: { recipient_id: @recipient.id, amount: "1" }
 
     assert_response :unprocessable_entity
-    assert_match "rejected this transfer", response.body
+    assert_match "go through — no money moved", response.body
     assert_match "no money moved", response.body
+    assert_match "too many requests", response.body
     assert_nil @user.reload.transfer_in_flight_at
   end
 
@@ -285,7 +267,8 @@ class TransfersControllerTest < ActionDispatch::IntegrationTest
     post transfers_path, params: { recipient_id: @recipient.id, amount: "1" }
 
     assert_response :unprocessable_entity
-    assert_match "transfer failed on-chain", response.body
+    assert_match "go through — no money moved", response.body
+    assert_match "insufficient lamports", response.body
     assert_match "no money moved", response.body
     assert_nil @user.reload.transfer_in_flight_at
 
@@ -314,7 +297,7 @@ class TransfersControllerTest < ActionDispatch::IntegrationTest
   # -- guards ----------------------------------------------------------------------
 
   test "sender without a ready wallet is sent home" do
-    @user.update!(sdp_wallet_id: nil, wallet_address: nil)
+    @user.update!(sdp_wallet_id: nil, wallet_address: nil, sdp_provisioning_state: "pending")
 
     get new_transfer_path
 
@@ -322,13 +305,15 @@ class TransfersControllerTest < ActionDispatch::IntegrationTest
     assert_match(/wallet is still being set up/i, flash[:alert])
   end
 
+  test "revisiting the receipt without a fresh transfer returns to the form" do
+    get receipt_transfers_path
+
+    assert_redirected_to new_transfer_path
+  end
+
   private
 
-  def create_wallet_user(name, email, wallet_id, address)
-    user = User.create!(name: name, email_address: email, password: "secret123")
-    user.update!(sdp_wallet_id: wallet_id, wallet_address: address)
-    user
-  end
+  # create_wallet_user comes from WalletTestHelper (test_helper.rb).
 
   # --- stubs ---
 
@@ -363,48 +348,5 @@ class TransfersControllerTest < ActionDispatch::IntegrationTest
         meta: {}
       }.to_json
     )
-  end
-
-  # Read-timeout: the request reached SDP but no response arrived — outcome
-  # unknown, reconcile runs. Captures the memo the controller generated so
-  # list stubs can echo it back (the controller's memo is random per attempt).
-  def stub_transfer_read_timeout
-    @sent_memo = nil
-    stub_request(:post, "#{SDP_URL}/v1/payments/transfers")
-      .with { |req| @sent_memo = JSON.parse(req.body)["memo"]; true }
-      .to_raise(Net::ReadTimeout)
-  end
-
-  # List response built lazily at request time, echoing the captured memo —
-  # simulating SDP having recorded our timed-out transfer.
-  def stub_transfer_list_echoing_memo(status:, signature:)
-    stub_request(:get, "#{SDP_URL}/v1/payments/transfers")
-      .with(query: { "wallet" => WALLET_ID })
-      .to_return do |_request|
-        {
-          status: 200,
-          headers: { "Content-Type" => "application/json" },
-          body: { data: { transfers: [ outbound_row(status: status, signature: signature, memo: @sent_memo) ] }, meta: {} }.to_json
-        }
-      end
-  end
-
-  def stub_transfer_list(rows)
-    stub_request(:get, "#{SDP_URL}/v1/payments/transfers")
-      .with(query: { "wallet" => WALLET_ID })
-      .to_return(
-        status: 200,
-        headers: { "Content-Type" => "application/json" },
-        body: { data: { transfers: rows }, meta: {} }.to_json
-      )
-  end
-
-  def outbound_row(status:, signature:, amount: "1", destination: RECIPIENT_ADDRESS,
-                   created_at: Time.current.iso8601, memo: nil)
-    {
-      id: "tr_listed", direction: "outbound", status: status, signature: signature,
-      token: "SOL", amount: amount, source: WALLET_ID, destination: destination,
-      memo: memo, createdAt: created_at
-    }
   end
 end

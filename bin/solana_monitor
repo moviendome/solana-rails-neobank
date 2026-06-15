@@ -2,19 +2,24 @@
 # frozen_string_literal: true
 
 # Realtime wallet watcher — the third dev process (alongside bin/dev and the
-# SDP stack). Holds one accountSubscribe WebSocket per wallet-ready user and,
-# via Solrengine::Realtime.on_account_change (config/initializers/
-# solrengine_realtime.rb), broadcasts SDP-fed Turbo Stream updates through
-# Solid Cable. If this process isn't running, screens are still correct on
-# load — they just don't update live.
+# SDP stack). Holds one accountSubscribe WebSocket per wallet-ready user; on
+# any account change Solrengine::Sdp::Broadcaster re-fetches the displayed
+# data from SDP and pushes the broadcast targets configured in
+# config/initializers/solrengine_sdp.rb over Solid Cable. If this process
+# isn't running, screens are still correct on load — they just don't update
+# live.
 
 require_relative "../config/environment"
 
 SCAN_INTERVAL = 30 # seconds between user-table re-scans (picks up new wallets)
 
-config = Solrengine::Rpc.configuration
-puts "[SolanaMonitor] Network: #{config.network}"
-puts "[SolanaMonitor] WS: #{config.ws_url.sub(/api-key=.*/, "api-key=***")}"
+rpc = Solrengine::Rpc.configuration
+puts "[SolanaMonitor] Network: #{rpc.network}"
+puts "[SolanaMonitor] WS: #{rpc.ws_url.sub(/api-key=.*/, "api-key=***")}"
+
+# Register the engine's broadcaster on the realtime subscriber registry.
+Solrengine::Sdp.start_realtime!
+puts "[SolanaMonitor] Broadcaster subscribed as #{Solrengine::Sdp::REALTIME_SUBSCRIBER_NAME.inspect}"
 
 # Startup self-check: a broadcast that raises here means the cable database
 # is missing (run bin/rails db:prepare) — better to die loudly now.
@@ -23,7 +28,7 @@ puts "[SolanaMonitor] Solid Cable OK"
 
 # Warm the Jupiter price cache so the first broadcast of a session doesn't
 # stall its balance update behind a cold HTTP fetch (60s TTL, per-process).
-Sdp::Price.sol_usd
+Sol.usd_value_of(BigDecimal("1"))
 puts "[SolanaMonitor] Price cache warmed"
 
 monitors = {}
@@ -44,6 +49,12 @@ while running
       monitor = Solrengine::Realtime::AccountMonitor.new(address)
       monitor.start
       monitors[address] = monitor
+
+      # Re-fetch-and-broadcast on every NEW subscription: the wallet may have
+      # changed before we started watching (post-provisioning funding lag, or
+      # this watcher restarting). On its own thread — the broadcaster sleeps
+      # between retries and must not stall the scan loop.
+      Thread.new { Solrengine::Sdp::Broadcaster.call(address) }
     rescue ArgumentError => e
       # One malformed address must not poison the whole scan pass — log it
       # and keep subscribing the rest (AccountMonitor validates base58).
@@ -66,3 +77,4 @@ end
 
 puts "[SolanaMonitor] Shutting down…"
 monitors.each_value(&:stop)
+Solrengine::Sdp.stop_realtime!

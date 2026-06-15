@@ -6,8 +6,9 @@
 # whose source isn't an app user renders as "Deposit", inbound from an app
 # user as "Received from <name>".
 #
-# Lives outside the controller so Realtime::WalletBroadcaster can build the
-# same feed without a request context (no Current.user, no session).
+# Lives outside the controller so the realtime broadcast targets
+# (config/initializers/solrengine_sdp.rb) can build the same feed without a
+# request context (no Current.user, no session).
 # Raises Sdp::Error when SDP is unreachable — callers decide what failure
 # means (controllers render the honest unavailable state, the broadcaster
 # skips the broadcast entirely).
@@ -28,7 +29,9 @@ class ActivityFeed
   end
 
   def entries(limit: nil)
-    rows = Sdp.client.list_transfers(wallet: @user.sdp_wallet_id)
+    # to_a: the client gem returns a lazy auto-paginating enumerator; the
+    # feed labels rows against app users, so it materializes the list once.
+    rows = Solrengine::Sdp.client.list_transfers(wallet: @user.sdp_wallet_id).to_a
     users = users_by_wallet_key(rows)
     recurring = recurring_executions_by_signature
     built = rows.map { |row| entry_for(row, users, recurring) }
@@ -40,24 +43,24 @@ class ActivityFeed
   def entry_for(row, users, recurring)
     Entry.new(
       label: label_for(row, users, recurring),
-      direction: row[:direction],
-      status: row[:status],
-      amount: row[:amount],
-      signature: row[:signature],
-      created_at: row[:created_at]
+      direction: row.direction,
+      status: row.status,
+      amount: row.amount,
+      signature: row.signature,
+      created_at: row.created_at
     )
   end
 
   def label_for(row, users, recurring)
-    if row[:direction] == "inbound"
-      sender = users[row[:source]]
+    if row.direction == "inbound"
+      sender = users[row.source]
       sender ? "Received from #{sender.name}" : "Deposit"
-    elsif (execution = row[:signature].presence && recurring[row[:signature]])
+    elsif (execution = row.signature.presence && recurring[row.signature])
       # This outbound row was fired by a schedule, not a manual send.
       "Recurring · #{execution.recurring_payment.recipient.name}"
     else
-      recipient = users[row[:destination]]
-      recipient ? "Sent to #{recipient.name}" : "Sent to #{truncate_middle(row[:destination]) || 'unknown'}"
+      recipient = users[row.destination]
+      recipient ? "Sent to #{recipient.name}" : "Sent to #{truncate_middle(row.destination) || 'unknown'}"
     end
   end
 
@@ -76,7 +79,7 @@ class ActivityFeed
   # index app users under both keys, loading only the users the fetched
   # rows actually reference (never the whole table).
   def users_by_wallet_key(rows)
-    keys = rows.flat_map { |row| [ row[:source], row[:destination] ] }.compact_blank.uniq
+    keys = rows.flat_map { |row| [ row.source, row.destination ] }.compact_blank.uniq
     return {} if keys.empty?
 
     User.wallet_ready

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_06_10_140001) do
+ActiveRecord::Schema[8.1].define(version: 2026_06_12_000002) do
   create_table "recurring_executions", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.string "error_message"
@@ -49,16 +49,39 @@ ActiveRecord::Schema[8.1].define(version: 2026_06_10_140001) do
     t.index ["user_id"], name: "index_sessions_on_user_id"
   end
 
+  create_table "solrengine_sdp_transfers", force: :cascade do |t|
+    t.string "amount", null: false
+    t.datetime "created_at", null: false
+    t.string "destination", null: false
+    t.string "memo"
+    t.string "memo_token", null: false
+    t.string "sdp_error"
+    t.string "sdp_status"
+    t.string "sdp_transfer_id"
+    t.datetime "settled_at"
+    t.string "signature"
+    t.string "source_wallet_id", null: false
+    t.string "status", default: "processing", null: false
+    t.datetime "submitted_at"
+    t.string "token", default: "SOL", null: false
+    t.datetime "updated_at", null: false
+    t.index ["memo_token"], name: "index_solrengine_sdp_transfers_on_memo_token", unique: true
+    t.index ["status"], name: "index_solrengine_sdp_transfers_on_status"
+  end
+
   create_table "users", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.string "email_address", null: false
     t.string "name"
     t.string "password_digest", null: false
+    t.string "sdp_provisioning_error"
+    t.string "sdp_provisioning_state", default: "pending", null: false
     t.string "sdp_wallet_id"
     t.datetime "transfer_in_flight_at"
     t.datetime "updated_at", null: false
     t.string "wallet_address"
     t.index ["email_address"], name: "index_users_on_email_address", unique: true
+    t.index ["sdp_provisioning_state"], name: "index_users_on_sdp_provisioning_state"
   end
 
   add_foreign_key "recurring_executions", "recurring_payments"

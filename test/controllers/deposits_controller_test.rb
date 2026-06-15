@@ -220,7 +220,7 @@ class DepositsControllerTest < ActionDispatch::IntegrationTest
   # -- guard -------------------------------------------------------------------
 
   test "deposit without a ready wallet redirects home without calling anything" do
-    @user.update!(sdp_wallet_id: nil, wallet_address: nil)
+    @user.update!(sdp_wallet_id: nil, wallet_address: nil, sdp_provisioning_state: "pending")
 
     post deposit_path
 
@@ -230,7 +230,7 @@ class DepositsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "deposit page without a ready wallet redirects home too" do
-    @user.update!(sdp_wallet_id: nil, wallet_address: nil)
+    @user.update!(sdp_wallet_id: nil, wallet_address: nil, sdp_provisioning_state: "pending")
 
     get new_deposit_path
 
@@ -242,7 +242,7 @@ class DepositsControllerTest < ActionDispatch::IntegrationTest
 
   def create_user
     user = User.create!(name: "Depositor", email_address: "depositor@example.com", password: "secret123")
-    user.update!(sdp_wallet_id: WALLET_ID, wallet_address: ADDRESS)
+    user.update!(sdp_wallet_id: WALLET_ID, wallet_address: ADDRESS, sdp_provisioning_state: "ready")
     user
   end
 

@@ -5,9 +5,9 @@ require "test_helper"
 class RecurringPaymentTest < ActiveSupport::TestCase
   setup do
     @payer = users(:one)
-    @payer.update!(sdp_wallet_id: "wal_payer", wallet_address: "PayerAddr111")
+    @payer.update!(sdp_wallet_id: "wal_payer", wallet_address: "PayerAddr111", sdp_provisioning_state: "ready")
     @recipient = users(:two)
-    @recipient.update!(sdp_wallet_id: "wal_recipient", wallet_address: "RecipientAddr222")
+    @recipient.update!(sdp_wallet_id: "wal_recipient", wallet_address: "RecipientAddr222", sdp_provisioning_state: "ready")
   end
 
   teardown do
@@ -83,7 +83,7 @@ class RecurringPaymentTest < ActiveSupport::TestCase
   end
 
   test "recipient must have a ready wallet" do
-    @recipient.update!(sdp_wallet_id: nil, wallet_address: nil)
+    @recipient.update!(sdp_wallet_id: nil, wallet_address: nil, sdp_provisioning_state: "pending")
     schedule = build_schedule
 
     assert_not schedule.valid?

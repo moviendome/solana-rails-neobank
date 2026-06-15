@@ -1,6 +1,7 @@
 <%# locals: (entries:) -%>
-<%# Inner content of the "latest-activity" frame — also broadcast by
-    Realtime::WalletBroadcaster, so it must render from locals alone. %>
+<%# Inner content of the "latest-activity" frame — also broadcast by the
+    engine's realtime targets (request-context-free), so it must render
+    from locals alone. %>
 <section class="latest-activity card">
   <h2 class="latest-activity__title">Latest activity</h2>
 

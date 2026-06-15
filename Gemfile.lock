@@ -84,7 +84,7 @@ GEM
     bindex (0.8.1)
     bootsnap (1.24.6)
       msgpack (~> 1.2)
-    brakeman (8.0.4)
+    brakeman (8.0.5)
       racc
     builder (3.3.0)
     bundler-audit (0.9.3)
@@ -285,6 +285,7 @@ GEM
       rexml (~> 3.2, >= 3.2.5)
       rubyzip (>= 1.2.2, < 4.0)
       websocket (~> 1.0)
+    solana-sdp (0.1.0)
     solid_cable (4.0.0)
       actioncable (>= 7.2)
       activejob (>= 7.2)
@@ -301,12 +302,16 @@ GEM
       fugit (~> 1.11)
       railties (>= 7.1)
       thor (>= 1.3.1)
-    solrengine-realtime (0.1.0)
+    solrengine-realtime (0.2.0)
       activesupport (>= 7.1)
       solrengine-rpc (~> 0.1)
       websocket-client-simple (~> 0.9)
     solrengine-rpc (0.1.0)
       rails (>= 7.1)
+    solrengine-sdp (0.1.0)
+      rails (>= 7.1)
+      solana-sdp (~> 0.1)
+      solrengine-realtime (~> 0.2)
     solrengine-tokens (0.1.0)
       rails (>= 7.1)
       solrengine-rpc (~> 0.1)
@@ -380,10 +385,13 @@ DEPENDENCIES
   rails (~> 8.1.3)
   rubocop-rails-omakase
   selenium-webdriver
+  solana-sdp (~> 0.1)
   solid_cable
   solid_cache
   solid_queue
-  solrengine-realtime (~> 0.1)
+  solrengine-realtime (~> 0.2)
+  solrengine-rpc (~> 0.1)
+  solrengine-sdp (~> 0.1)
   solrengine-tokens (~> 0.1)
   sqlite3 (>= 2.1)
   stimulus-rails
@@ -412,7 +420,7 @@ CHECKSUMS
   bigdecimal (4.1.2) sha256=53d217666027eab4280346fba98e7d5b66baaae1b9c3c1c0ffe89d48188a3fbd
   bindex (0.8.1) sha256=7b1ecc9dc539ed8bccfc8cb4d2732046227b09d6f37582ff12e50a5047ceb17e
   bootsnap (1.24.6) sha256=c60bab88c70332290f0a2636a288f675299eb4f804a02a3c085b42eca9da164a
-  brakeman (8.0.4) sha256=7bf921fa9638544835df9aa7b3e720a9a72c0267f34f92135955edd80d4dcf6f
+  brakeman (8.0.5) sha256=03735f9690d3fd4b32d66aacbf0a6d15a84266bdd06b32c05c8ecc8f6021d2be
   builder (3.3.0) sha256=497918d2f9dca528fdca4b88d84e4ef4387256d984b8154e9d5d3fe5a9c8835f
   bundler-audit (0.9.3) sha256=81c8766c71e47d0d28a0f98c7eed028539f21a6ea3cd8f685eb6f42333c9b4e9
   capybara (3.40.0) sha256=42dba720578ea1ca65fd7a41d163dd368502c191804558f6e0f71b391054aeef
@@ -493,11 +501,13 @@ CHECKSUMS
   rubyzip (3.3.1) sha256=2ed92112c7c43ba2b2527f35e6d99d9c2c99270b640aad5227516436481b1e4e
   securerandom (0.4.1) sha256=cc5193d414a4341b6e225f0cb4446aceca8e50d5e1888743fac16987638ea0b1
   selenium-webdriver (4.44.0) sha256=6f1df072529af369589c46f0e01132952aabb250cfd683c274d74dc1eb5d8477
+  solana-sdp (0.1.0) sha256=79441d43f72bfdb71fa664d5dbd6d5d5bb8e27238eb0a21fd2803221f194d084
   solid_cable (4.0.0) sha256=8379680ef6bf36e195eb876a6306ea290f87d5fa10bc4a757bc2a918f83229b5
   solid_cache (1.0.10) sha256=bc05a2fb3ac78a6f43cbb5946679cf9db67dd30d22939ededc385cb93e120d41
   solid_queue (1.4.0) sha256=e6a18d196f0b27cb6e3c77c5b31258b05fb634f8ed64fb1866ed164047216c2a
-  solrengine-realtime (0.1.0) sha256=762984bed3413954be59de1a275eb82f11719a5f8ed8d1081636e61f0b050cd2
+  solrengine-realtime (0.2.0) sha256=f1aebdeceb3f2d88f703a3a162fb3f2e4697ae4a5cf8a8bc9b818a79a1fb0cb7
   solrengine-rpc (0.1.0) sha256=2d9fdbdbb5aa527d80c3f346045a1ae592a15629117f18c32efd0819b8cae590
+  solrengine-sdp (0.1.0) sha256=a89d8fcc1ca86e8b2d4d6e4edd08a825205316554caf55e75276ebec0e51bde9
   solrengine-tokens (0.1.0) sha256=98f814f6e9d4f5ea0aaebfcfbacc2ab2bc9fdf6d113d3af621c6e15144c11978
   sqlite3 (2.9.5-aarch64-linux-gnu) sha256=78075b6337d3d182c6d2b4691049ed45cd220826160c9ea18946bf6a1de200dc
   sqlite3 (2.9.5-aarch64-linux-musl) sha256=18c801185deb4adc01ddb281e8f672a39e3d1729979ca91e39439cd3eac0402d

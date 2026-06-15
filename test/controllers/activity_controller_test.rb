@@ -107,7 +107,7 @@ class ActivityControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "user without a ready wallet is sent home" do
-    @user.update!(sdp_wallet_id: nil, wallet_address: nil)
+    @user.update!(sdp_wallet_id: nil, wallet_address: nil, sdp_provisioning_state: "pending")
 
     get activity_path
 

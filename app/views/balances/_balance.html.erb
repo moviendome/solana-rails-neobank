@@ -1,10 +1,10 @@
 <%# locals: (sol:, usd: nil) -%>
-<%# Inner content of the "balance" frame — also broadcast by
-    Realtime::WalletBroadcaster, so it must render from locals alone. %>
+<%# Inner content of the "balance" frame — also broadcast by the engine's
+    realtime targets (request-context-free), so it must render from locals alone. %>
 <% if sol %>
   <div class="balance-toggle" data-controller="balance-visibility" data-revealed="false">
     <p class="balance__amount">
-      <span class="balance__value"><%= Sdp::Sol.format(sol) %> <small>SOL</small></span>
+      <span class="balance__value"><%= Sol.format(sol) %> <small>SOL</small></span>
       <span class="balance__mask" aria-hidden="true">••••</span>
     </p>
     <% if usd %>
