@@ -21,7 +21,7 @@ The scripted demo walkthrough is in [`docs/demo-script.md`](docs/demo-script.md)
 ## Architecture in 10 lines
 
 1. **Wallet-per-user**: signup enqueues an idempotent Solid Queue job that calls `POST /v1/wallets`; the user row stores the wallet id + address.
-2. **PORO SDP client** (`app/services/sdp/client.rb`): zero-dependency `Net::HTTP`, typed errors, explicit timeouts — this is all it takes, no SDK.
+2. **SDP via gems**: the `solana-sdp` plain-Ruby API client (zero-dependency `Net::HTTP`, typed errors, explicit timeouts — no SDK) plus the `solrengine-sdp` Rails engine, which owns wallet-per-user, the idempotent provisioning job, and the realtime invariants. The app just configures it (`config/initializers/solrengine_sdp.rb`).
 3. Reads retry once; **writes never retry** — SDP has no idempotency key, so a re-sent transfer is a potential double-spend.
 4. Transfers are a three-state UI: processing → confirmed (explorer link) | failed; a timeout reconciles against `GET /v1/payments/transfers` instead of retrying.
 5. A per-user in-flight lock (atomic `UPDATE … WHERE`) blocks concurrent sends.
@@ -43,9 +43,25 @@ pnpm --filter @sdp/api db:seed:local
 CI=1 DOPPLER_RUN_ACTIVE=1 pnpm dev      # CI=1 + DOPPLER_RUN_ACTIVE=1 skip Doppler; API on :8787
 ```
 
-> **Seed caveat:** until upstream [PR #428](https://github.com/solana-foundation/solana-developer-platform/pull/428) lands, `db:seed:local` needs the repair steps described there (the seed fails partway and must be patched/re-run). Check whether it has merged before filing anything.
+> `db:seed:local` was repaired upstream in [PR #428](https://github.com/solana-foundation/solana-developer-platform/pull/428) (merged 2026-06-16), so fresh clones now seed cleanly.
 
-You also need Ruby (see `.ruby-version`) — and nothing else: no Redis, no Docker for the app.
+**Custody (Privy) must be initialized on the SDP side.** Wallet-per-user needs a managed provider (see [Known limitation](#known-limitation-v027-upstream)). Put your `PRIVY_APP_ID` / `PRIVY_APP_SECRET` / `PRIVY_WALLET_ID` in `apps/sdp-api/.dev.vars` (shell exports never reach the worker), restart the API, then initialize the provider once:
+
+```bash
+curl -X POST http://127.0.0.1:8787/v1/wallets/initialize \
+  -H "Authorization: Bearer $SDP_API_KEY" -H "Content-Type: application/json" \
+  -d '{"provider":"privy"}'                 # → 201; skipping this yields "Custody not initialized for provider: privy"
+```
+
+**Transfers need a fee payer (Kora).** On v0.27 `FEE_PAYMENT_PROVIDER=native` cannot execute transfers (`NativeAdapter.signAndSend` is unimplemented), so every send 502s until a local Kora node is up. Wallets still provision without it:
+
+```bash
+# in solana-developer-platform/infra/kora/
+RPC_URL=<helius devnet url> SIGNER_PRIVATE_KEY=<base58 fee-payer key> \
+  docker compose up -d                      # serves :8080; set FEE_PAYMENT_PROVIDER=kora + KORA_RPC_URL in .dev.vars
+```
+
+You also need Ruby (see `.ruby-version`). The Rails app itself needs no Redis and no Docker — but the SDP stack does run Postgres and (for transfers) the Kora container above.
 
 ## Setup
 
@@ -70,7 +86,7 @@ bin/solana_monitor                               # second terminal — realtime 
 
 ## Known limitation (v0.27 upstream)
 
-SDP's `local` custody provider supports exactly **one wallet per project** (`supportsAdditionalWalletCreation: false` — the only provider without it). Wallet-per-user therefore requires a managed custody provider; Privy, Coinbase CDP, and Turnkey have free individual tiers and work with this app unchanged. Two further local-dev notes: custody routes hang under `wrangler dev` (workerd) but work on SDP's Node runtime, and the first wallet call after API boot is slow. Both are documented upstream-facing in the build-in-public friction log.
+SDP's `local` custody provider supports exactly **one wallet per project** (`supportsAdditionalWalletCreation: false` — the only provider without it). Wallet-per-user therefore requires a managed custody provider; Privy, Coinbase CDP, and Turnkey have free individual tiers and work with this app unchanged. Two further local-dev notes: initializing the **`local`** provider hangs under `wrangler dev` (workerd) and needs SDP's Node runtime — but **Privy initializes fine on workerd** (~1s), so the default `pnpm dev`/`dev:local` runtime works for this demo; and the first wallet call after API boot is slow. Both are documented upstream-facing in the build-in-public friction log.
 
 ## A note on the production pattern
 
