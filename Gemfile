@@ -21,7 +21,7 @@ gem "bcrypt", "~> 3.1.7"
 # SDP custody: solana-sdp is the plain-Ruby API client, solrengine-sdp the
 # Rails engine (Wallet-per-User provisioning, persisted transfers, realtime
 # broadcasts).
-gem "solana-sdp", "~> 0.1"
+gem "solana-sdp", "~> 0.2"
 gem "solrengine-sdp", "~> 0.1"
 
 # Realtime wallet watching (accountSubscribe → Turbo Streams) and SOL/USD pricing.
