@@ -22,7 +22,7 @@ gem "bcrypt", "~> 3.1.7"
 # Rails engine (Wallet-per-User provisioning, persisted transfers, realtime
 # broadcasts).
 gem "solana-sdp", "~> 0.1"
-gem "solrengine-sdp", "~> 0.1"
+gem "solrengine-sdp", "~> 0.3"
 
 # Realtime wallet watching (accountSubscribe → Turbo Streams) and SOL/USD pricing.
 # The chain socket is only a doorbell — data still comes from the SDP API.
