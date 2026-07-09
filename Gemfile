@@ -29,7 +29,7 @@ gem "solrengine-sdp", "~> 0.1"
 # realtime 0.2 carries the subscriber registry the engine composes.
 gem "solrengine-realtime", "~> 0.2"
 gem "solrengine-rpc", "~> 0.1"
-gem "solrengine-tokens", "~> 0.1"
+gem "solrengine-tokens", "~> 0.2"
 
 # Windows does not include zoneinfo files, so bundle the tzinfo-data gem
 gem "tzinfo-data", platforms: %i[ windows jruby ]
